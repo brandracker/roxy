@@ -1,5 +1,5 @@
 // public/sw.js — Roxy Snooker Club PWA Service Worker
-const CACHE_NAME = 'roxy-snooker-v39.0';
+const CACHE_NAME = 'roxy-snooker-v40.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

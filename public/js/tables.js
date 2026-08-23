@@ -218,7 +218,13 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                 </div>
                 <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">
                   ${tPlay.single_frames || 0}× Single · ${tPlay.double_frames || 0}× Double
-                  ${isCentury ? ` · <span style="color:var(--neon-gold);font-weight:800;"><i class="fa-solid fa-stopwatch"></i> ${tPlay.century_minutes}m</span>` : (tPlay.century_minutes > 0 ? ` · <i class="fa-solid fa-stopwatch"></i> ${tPlay.century_minutes}m` : '')}
+                  ${(() => {
+                    const liveTableCent = (tPlay.century_minutes || 0) + (isCentury && tPlay.century_started_at ? getElapsedMinutes(tPlay.century_started_at) : 0);
+                    if (isCentury) {
+                      return ` · <span style="color:var(--neon-gold);font-weight:800;"><i class="fa-solid fa-stopwatch"></i> ${liveTableCent}m</span>`;
+                    }
+                    return liveTableCent > 0 ? ` · <i class="fa-solid fa-stopwatch"></i> ${liveTableCent}m` : '';
+                  })()}
                 </div>
                 <div style="display:flex;gap:6px;margin-top:10px;">
                   ${isCentury ? `
@@ -308,6 +314,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
                     ${Object.values(s.per_table_plays || {}).map(p => {
                       const isCRun = p.century_is_running;
+                      const liveCentMins = (p.century_minutes || 0) + (isCRun && p.century_started_at ? getElapsedMinutes(p.century_started_at) : 0);
                       const intvStrs = (p.century_intervals || []).map(iv => 
                         `${iv.minutes}m (${formatTime12h(iv.start_time)} ➔ ${formatTime12h(iv.end_time)})`
                       );
@@ -316,8 +323,8 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                           <strong style="color:var(--text-primary);font-weight:800;">${p.table_number}:</strong>
                           ${p.single_frames > 0 ? `<span style="color:var(--text-primary);font-weight:700;"> ${p.single_frames}× Single</span>` : ''}
                           ${p.double_frames > 0 ? `<span style="color:var(--text-primary);font-weight:700;"> · ${p.double_frames}× Double</span>` : ''}
-                          ${isCRun ? ` · <span style="color:var(--neon-gold);font-weight:800;"><i class="fa-solid fa-stopwatch"></i> Live Century: ${p.century_minutes}m (Started at ${formatTime12h(p.century_started_at)})</span>` : ''}
-                          ${!isCRun && p.century_minutes > 0 ? ` · <span style="color:var(--neon-gold);font-weight:700;"><i class="fa-solid fa-stopwatch"></i> Century: ${p.century_minutes}m ${intvStrs.length > 0 ? `(${intvStrs.join(', ')})` : ''}</span>` : ''}
+                          ${isCRun ? ` · <span style="color:var(--neon-gold);font-weight:800;"><i class="fa-solid fa-stopwatch"></i> Live Century: ${liveCentMins}m (Started at ${formatTime12h(p.century_started_at)})</span>` : ''}
+                          ${!isCRun && (p.century_minutes > 0 || liveCentMins > 0) ? ` · <span style="color:var(--neon-gold);font-weight:700;"><i class="fa-solid fa-stopwatch"></i> Century: ${p.century_minutes || liveCentMins}m ${intvStrs.length > 0 ? `(${intvStrs.join(', ')})` : ''}</span>` : ''}
                           ${!p.single_frames && !p.double_frames && !p.century_minutes && !isCRun ? '— no plays yet' : ''}
                         </div>
                       `;
@@ -852,6 +859,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
 // ── CENTURY STOPWATCH CONTROLLER ───────────────────────────
 window.openStartCenturyOptionsModal = openStartCenturyOptionsModal;
 window.submitStartCenturyWithOptions = submitStartCenturyWithOptions;
+window.submitStartCenturyWithCustomMinutes = submitStartCenturyWithCustomMinutes;
 window.submitStartCenturyWithCustomTime = submitStartCenturyWithCustomTime;
 
 async function toggleTableCenturyStopwatch(sessionId, tableId, action) {
@@ -876,31 +884,55 @@ function openStartCenturyOptionsModal(sessionId, tableId, tableName) {
   openModal(`<i class="fa-solid fa-stopwatch" style="color:var(--neon-gold);margin-right:6px;"></i> Start Century Stopwatch — ${tableName}`, `
     <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.88rem;">
       Did the Century game just start, or did staff forget to press start earlier?<br>
-      <span style="color:var(--neon-gold);font-weight:700;">Choose when the Century match actually began:</span>
+      <span style="color:var(--neon-gold);font-weight:700;">Choose when the Century match actually began (وقت منتخب کریں):</span>
     </div>
 
     <!-- Quick Backdate Delay Buttons -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px;">
-      <button type="button" class="btn btn-primary" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 0)" style="padding:10px 8px;font-weight:800;font-size:0.88rem;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px;">
+      <button type="button" class="btn btn-primary" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 0)" style="padding:10px 6px;font-weight:800;font-size:0.85rem;">
         <i class="fa-solid fa-play" style="margin-right:4px;"></i> Start NOW (ابھی)
       </button>
-      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 10)" style="padding:10px 8px;font-weight:700;font-size:0.85rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left" style="margin-right:4px;"></i> 10m Ago (۱۰ منٹ)
+      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 5)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
+        <i class="fa-solid fa-clock-rotate-left"></i> 5m Ago (-۵ منٹ)
       </button>
-      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 15)" style="padding:10px 8px;font-weight:700;font-size:0.85rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left" style="margin-right:4px;"></i> 15m Ago (۱۵ منٹ)
+      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 10)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
+        <i class="fa-solid fa-clock-rotate-left"></i> 10m Ago (-۱۰ منٹ)
       </button>
-      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 30)" style="padding:10px 8px;font-weight:700;font-size:0.85rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left" style="margin-right:4px;"></i> 30m Ago (۳۰ منٹ)
+      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 15)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
+        <i class="fa-solid fa-clock-rotate-left"></i> 15m Ago (-۱۵ منٹ)
       </button>
-      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 60)" style="padding:10px 8px;font-weight:700;font-size:0.85rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left" style="margin-right:4px;"></i> 1 Hour Ago (۱ گھنٹہ)
+      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 20)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
+        <i class="fa-solid fa-clock-rotate-left"></i> 20m Ago (-۲۰ منٹ)
+      </button>
+      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 30)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
+        <i class="fa-solid fa-clock-rotate-left"></i> 30m Ago (-۳۰ منٹ)
+      </button>
+      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 45)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
+        <i class="fa-solid fa-clock-rotate-left"></i> 45m Ago (-۴۵ منٹ)
+      </button>
+      <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 60)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
+        <i class="fa-solid fa-clock-rotate-left"></i> 1 Hr Ago (-۱ گھنٹہ)
       </button>
     </div>
 
-    <!-- Custom Past Time Picker -->
+    <!-- Direct Custom Minutes Ago Input -->
+    <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;margin-bottom:12px;">
+      <div style="font-size:0.8rem;font-weight:700;color:var(--neon-gold);margin-bottom:8px;">
+        <i class="fa-solid fa-hourglass-start" style="margin-right:4px;"></i> Custom Minutes Ago (کتنے منٹ پہلے شروع ہوا؟):
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="number" id="startCenturyCustomMinsInput" min="1" max="720" placeholder="e.g. 10 or 25" style="flex:1;padding:8px 12px;font-size:1rem;background:var(--bg-input);border:1px solid var(--border);border-radius:8px;color:var(--neon-gold);font-weight:800;" onkeydown="if(event.key==='Enter') submitStartCenturyWithCustomMinutes(${sessionId}, ${tableId})">
+        <button type="button" class="btn btn-warning btn-sm" onclick="submitStartCenturyWithCustomMinutes(${sessionId}, ${tableId})" style="padding:9px 16px;font-weight:800;">
+          <i class="fa-solid fa-check" style="margin-right:4px;"></i> Start Backdated
+        </button>
+      </div>
+    </div>
+
+    <!-- Custom Past Clock Time Picker -->
     <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;">
-      <div style="font-size:0.8rem;font-weight:700;color:var(--text-secondary);margin-bottom:8px;"><i class="fa-solid fa-clock" style="margin-right:4px;"></i> Type / Pick Exact Past Start Time (درست وقت درج کریں):</div>
+      <div style="font-size:0.8rem;font-weight:700;color:var(--text-secondary);margin-bottom:8px;">
+        <i class="fa-solid fa-clock" style="margin-right:4px;"></i> Type / Pick Exact Clock Time (درست گھڑی کا وقت درج کریں):
+      </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <input type="time" id="startCenturyCustomTime" value="${timeStr}" style="flex:1;padding:8px 12px;font-size:1rem;background:var(--bg-input);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);">
         <button type="button" class="btn btn-success btn-sm" onclick="submitStartCenturyWithCustomTime(${sessionId}, ${tableId})" style="padding:9px 16px;font-weight:700;">
@@ -914,7 +946,8 @@ function openStartCenturyOptionsModal(sessionId, tableId, tableName) {
 }
 
 async function submitStartCenturyWithOptions(sessionId, tableId, delayMinutes) {
-  const res = await post(`/sessions/${sessionId}/start-century`, { table_id: tableId, delay_minutes: delayMinutes });
+  const delay = Math.abs(parseInt(delayMinutes) || 0);
+  const res = await post(`/sessions/${sessionId}/start-century`, { table_id: tableId, delay_minutes: delay });
   if (res?.success) {
     toast(res.message || 'Century stopwatch started! ⏱️', 'success');
     closeModal();
@@ -924,6 +957,13 @@ async function submitStartCenturyWithOptions(sessionId, tableId, delayMinutes) {
   }
 }
 
+async function submitStartCenturyWithCustomMinutes(sessionId, tableId) {
+  const val = document.getElementById('startCenturyCustomMinsInput')?.value;
+  const mins = Math.abs(parseInt(val) || 0);
+  if (!mins || mins <= 0) return toast('Please enter valid minutes (e.g. 10)', 'warning');
+  await submitStartCenturyWithOptions(sessionId, tableId, mins);
+}
+
 async function submitStartCenturyWithCustomTime(sessionId, tableId) {
   const timeVal = document.getElementById('startCenturyCustomTime')?.value;
   if (!timeVal) return toast('Please pick a start time', 'warning');
@@ -931,6 +971,10 @@ async function submitStartCenturyWithCustomTime(sessionId, tableId) {
   const [hours, minutes] = timeVal.split(':').map(Number);
   const dateObj = new Date();
   dateObj.setHours(hours, minutes, 0, 0);
+
+  if (dateObj.getTime() > Date.now()) {
+    dateObj.setDate(dateObj.getDate() - 1);
+  }
 
   const res = await post(`/sessions/${sessionId}/start-century`, { table_id: tableId, start_time: dateObj.toISOString() });
   if (res?.success) {
@@ -1068,9 +1112,23 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
     <!-- ── START CENTURY STOPWATCH OPTION ── -->
     <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:10px 14px;margin-bottom:14px;">
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:700;color:var(--neon-gold);font-size:0.9rem;margin:0;">
-        <input type="checkbox" id="nsm-start-century-check" ${autoStartCentury ? 'checked' : ''} style="width:18px;height:18px;cursor:pointer;accent-color:var(--neon-gold);">
+        <input type="checkbox" id="nsm-start-century-check" ${autoStartCentury ? 'checked' : ''} onchange="toggleNsmCenturyOptions()" style="width:18px;height:18px;cursor:pointer;accent-color:var(--neon-gold);">
         <span><i class="fa-solid fa-stopwatch" style="margin-right:4px;"></i> Start Century Stopwatch Immediately (سنچری ٹائمر فوراً آن کریں)</span>
       </label>
+      
+      <div id="nsm-century-options-panel" style="${autoStartCentury ? '' : 'display:none;'}margin-top:10px;padding-top:10px;border-top:1px dashed #333333;">
+        <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">
+          Century Start Time (کب شروع ہوا؟):
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <button type="button" class="btn btn-sm nsm-cent-pill active-pill" id="nsm-cpill-0" onclick="setNsmCenturyDelay(0)" style="padding:4px 9px;font-size:0.78rem;">Just Now (ابھی)</button>
+          <button type="button" class="btn btn-sm nsm-cent-pill" id="nsm-cpill-5" onclick="setNsmCenturyDelay(5)" style="padding:4px 9px;font-size:0.78rem;">-5m</button>
+          <button type="button" class="btn btn-sm nsm-cent-pill" id="nsm-cpill-10" onclick="setNsmCenturyDelay(10)" style="padding:4px 9px;font-size:0.78rem;">-10m</button>
+          <button type="button" class="btn btn-sm nsm-cent-pill" id="nsm-cpill-15" onclick="setNsmCenturyDelay(15)" style="padding:4px 9px;font-size:0.78rem;">-15m</button>
+          <button type="button" class="btn btn-sm nsm-cent-pill" id="nsm-cpill-30" onclick="setNsmCenturyDelay(30)" style="padding:4px 9px;font-size:0.78rem;">-30m</button>
+          <input type="number" id="nsm-custom-delay-mins" min="0" max="600" placeholder="Custom Mins (منٹ)" oninput="setNsmCenturyDelay(this.value, true)" style="width:125px;padding:4px 8px;font-size:0.8rem;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;color:var(--neon-gold);font-weight:800;">
+        </div>
+      </div>
     </div>
 
     <!-- ── CANTEEN SECTION (ALWAYS VISIBLE) ────────────── -->
@@ -1326,7 +1384,10 @@ async function submitNewSessionModal() {
 
   if (res?.success) {
     if (startCentury && selectedTableIds.length > 0 && res.data?.id) {
-      await post(`/sessions/${res.data.id}/start-century`, { table_id: selectedTableIds[0] });
+      await post(`/sessions/${res.data.id}/start-century`, {
+        table_id: selectedTableIds[0],
+        delay_minutes: window._nsmCenturyDelay || 0
+      });
     }
     toast(res.message || `Session started — ${customer_name}!`, 'success');
     closeModal();
@@ -1334,6 +1395,31 @@ async function submitNewSessionModal() {
   } else {
     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-play" style="margin-right:4px;"></i> Start Session'; }
     toast(res?.message || 'Error starting session', 'error');
+  }
+}
+
+let _nsmCenturyDelay = 0;
+window._nsmCenturyDelay = _nsmCenturyDelay;
+window.toggleNsmCenturyOptions = toggleNsmCenturyOptions;
+window.setNsmCenturyDelay = setNsmCenturyDelay;
+
+function toggleNsmCenturyOptions() {
+  const cb = document.getElementById('nsm-start-century-check');
+  const panel = document.getElementById('nsm-century-options-panel');
+  if (cb && panel) {
+    panel.style.display = cb.checked ? '' : 'none';
+  }
+}
+
+function setNsmCenturyDelay(mins, isCustomInput = false) {
+  window._nsmCenturyDelay = Math.max(0, parseInt(mins) || 0);
+  document.querySelectorAll('.nsm-cent-pill').forEach(btn => btn.classList.remove('active-pill'));
+  if (!isCustomInput) {
+    const activeBtn = document.getElementById(`nsm-cpill-${window._nsmCenturyDelay}`);
+    if (activeBtn) activeBtn.classList.add('active-pill');
+    const customInp = document.getElementById('nsm-custom-delay-mins');
+    if (customInp && window._nsmCenturyDelay > 0 && ![5,10,15,30].includes(window._nsmCenturyDelay)) customInp.value = window._nsmCenturyDelay;
+    else if (customInp && [0,5,10,15,30].includes(window._nsmCenturyDelay)) customInp.value = '';
   }
 }
 

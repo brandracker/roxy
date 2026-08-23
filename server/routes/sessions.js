@@ -423,11 +423,17 @@ router.post('/:id/start-century', authenticate, async (req, res) => {
     }
 
     let effectiveStartTime = new Date();
-    if (delay_minutes && parseInt(delay_minutes) > 0) {
-      effectiveStartTime = new Date(Date.now() - parseInt(delay_minutes) * 60000);
+    const delayMins = Math.abs(parseInt(delay_minutes) || 0);
+    if (delayMins > 0) {
+      effectiveStartTime = new Date(Date.now() - delayMins * 60000);
     } else if (start_time) {
       const parsed = new Date(start_time);
-      if (!isNaN(parsed.getTime())) effectiveStartTime = parsed;
+      if (!isNaN(parsed.getTime())) {
+        if (parsed.getTime() > Date.now()) {
+          parsed.setDate(parsed.getDate() - 1);
+        }
+        effectiveStartTime = parsed;
+      }
     }
     const effectiveIso = effectiveStartTime.toISOString();
 
@@ -446,11 +452,11 @@ router.post('/:id/start-century', authenticate, async (req, res) => {
     session.per_table_plays_json = JSON.stringify(perTablePlays);
     inMemoryActiveSessions.set(session.id, session);
 
-    const delayMsg = delay_minutes && parseInt(delay_minutes) > 0 ? ` (backdated by ${delay_minutes}m)` : '';
+    const delayMsg = delayMins > 0 ? ` (backdated by ${delayMins}m)` : '';
     res.json({
       success: true,
       message: `Century stopwatch started on ${perTablePlays[tid].table_number}${delayMsg}! ⏱️`,
-      data: { started_at: effectiveIso }
+      data: { started_at: effectiveIso, delay_minutes: delayMins }
     });
   } catch (err) {
     console.error('Start century error:', err);
