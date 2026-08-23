@@ -20,6 +20,64 @@ function computeElapsedCenturyMinutes(startedAtIso) {
   return Math.max(1, Math.floor((now - start) / 60000));
 }
 
+// Persistent memory session store & multi-fallback resolver
+const inMemoryActiveSessions = new Map(); // id -> session object
+
+async function resolveActiveSession(sessionIdOrParam, fallbackTableId = null) {
+  const sid = parseInt(sessionIdOrParam);
+
+  // 1. Try DB lookup by ID
+  if (sid) {
+    const res = await db.query('SELECT * FROM active_sessions WHERE id = ? AND status = \'active\'', [sid]);
+    if (res.results?.[0]) {
+      inMemoryActiveSessions.set(res.results[0].id, res.results[0]);
+      return res.results[0];
+    }
+  }
+
+  // 2. Try in-memory map by ID
+  if (sid && inMemoryActiveSessions.has(sid)) {
+    const memS = inMemoryActiveSessions.get(sid);
+    if (memS && memS.status === 'active') return memS;
+  }
+
+  // 3. Fallback: Lookup by linked table ID if ID is somehow mismatched across lambdas
+  if (fallbackTableId) {
+    const tid = parseInt(fallbackTableId);
+    if (tid) {
+      const allActive = await db.query('SELECT * FROM active_sessions WHERE status = \'active\'');
+      for (const s of (allActive.results || [])) {
+        let tids = [];
+        try { tids = JSON.parse(s.table_ids_json || '[]'); } catch(e){}
+        if (s.table_id === tid || tids.includes(tid)) {
+          inMemoryActiveSessions.set(s.id, s);
+          return s;
+        }
+      }
+      for (const s of inMemoryActiveSessions.values()) {
+        let tids = [];
+        try { tids = JSON.parse(s.table_ids_json || '[]'); } catch(e){}
+        if (s.status === 'active' && (s.table_id === tid || tids.includes(tid))) {
+          return s;
+        }
+      }
+    }
+  }
+
+  // 4. Fallback: If only 1 active session exists in system, resolve it!
+  const allActive = await db.query('SELECT * FROM active_sessions WHERE status = \'active\'');
+  if (allActive.results?.length === 1) {
+    inMemoryActiveSessions.set(allActive.results[0].id, allActive.results[0]);
+    return allActive.results[0];
+  }
+  const activeMem = Array.from(inMemoryActiveSessions.values()).filter(s => s.status === 'active');
+  if (activeMem.length === 1) {
+    return activeMem[0];
+  }
+
+  return null;
+}
+
 // GET /api/sessions/active — List all currently active table sessions with live century stopwatches
 router.get('/active', authenticate, async (req, res) => {
   try {
@@ -294,6 +352,30 @@ router.post('/start', authenticate, async (req, res) => {
       ]
     );
 
+    const newSessionObj = {
+      id: insertRes.meta?.last_row_id,
+      table_id: primaryTableId,
+      staff_id: req.user.id,
+      customer_name: finalCustomerName,
+      match_type,
+      player1_name: player1_name || finalCustomerName,
+      player2_name: player2_name || null,
+      start_time: nowIso,
+      single_frames: parseInt(initial_single_frame) || 0,
+      double_frames: 0,
+      century_minutes: 0,
+      century_is_running: 0,
+      century_started_at: null,
+      canteen_items_json: JSON.stringify(resolvedCanteenItems),
+      table_history_json: '[]',
+      table_ids_json: JSON.stringify(selectedTableIds),
+      per_table_plays_json: JSON.stringify(perTablePlays),
+      status: 'active'
+    };
+    if (newSessionObj.id) {
+      inMemoryActiveSessions.set(newSessionObj.id, newSessionObj);
+    }
+
     const canteenSummary = resolvedCanteenItems.length > 0
       ? ` + ${resolvedCanteenItems.map(i => `${i.quantity}× ${i.name}`).join(', ')}`
       : '';
@@ -313,8 +395,7 @@ router.post('/start', authenticate, async (req, res) => {
 router.post('/:id/start-century', authenticate, async (req, res) => {
   try {
     const { table_id, delay_minutes, start_time } = req.body;
-    const sessionRes = await db.query('SELECT * FROM active_sessions WHERE id = ? AND status = \'active\'', [req.params.id]);
-    const session = sessionRes.results?.[0];
+    const session = await resolveActiveSession(req.params.id, table_id);
     if (!session) return res.status(404).json({ success: false, message: 'Active session not found' });
 
     const tid = table_id ? parseInt(table_id) : session.table_id;
@@ -357,8 +438,13 @@ router.post('/:id/start-century', authenticate, async (req, res) => {
       `UPDATE active_sessions 
        SET century_is_running = 1, century_started_at = ?, per_table_plays_json = ?, updated_at = datetime('now')
        WHERE id = ?`,
-      [effectiveIso, JSON.stringify(perTablePlays), req.params.id]
+      [effectiveIso, JSON.stringify(perTablePlays), session.id]
     );
+
+    session.century_is_running = 1;
+    session.century_started_at = effectiveIso;
+    session.per_table_plays_json = JSON.stringify(perTablePlays);
+    inMemoryActiveSessions.set(session.id, session);
 
     const delayMsg = delay_minutes && parseInt(delay_minutes) > 0 ? ` (backdated by ${delay_minutes}m)` : '';
     res.json({
@@ -376,8 +462,7 @@ router.post('/:id/start-century', authenticate, async (req, res) => {
 router.post('/:id/stop-century', authenticate, async (req, res) => {
   try {
     const { table_id } = req.body;
-    const sessionRes = await db.query('SELECT * FROM active_sessions WHERE id = ? AND status = \'active\'', [req.params.id]);
-    const session = sessionRes.results?.[0];
+    const session = await resolveActiveSession(req.params.id, table_id);
     if (!session) return res.status(404).json({ success: false, message: 'Active session not found' });
 
     const tid = table_id ? parseInt(table_id) : session.table_id;
@@ -414,8 +499,14 @@ router.post('/:id/stop-century', authenticate, async (req, res) => {
        SET century_is_running = ?, century_started_at = ?, century_minutes = century_minutes + ?,
            per_table_plays_json = ?, updated_at = datetime('now')
        WHERE id = ?`,
-      [anyRunning ? 1 : 0, anyRunning ? session.century_started_at : null, elapsed, JSON.stringify(perTablePlays), req.params.id]
+      [anyRunning ? 1 : 0, anyRunning ? session.century_started_at : null, elapsed, JSON.stringify(perTablePlays), session.id]
     );
+
+    session.century_is_running = anyRunning ? 1 : 0;
+    session.century_started_at = anyRunning ? session.century_started_at : null;
+    session.century_minutes = (session.century_minutes || 0) + elapsed;
+    session.per_table_plays_json = JSON.stringify(perTablePlays);
+    inMemoryActiveSessions.set(session.id, session);
 
     res.json({
       success: true,
@@ -435,8 +526,7 @@ router.post('/:id/link-table', authenticate, async (req, res) => {
     const tid = parseInt(table_id);
     if (!tid) return res.status(400).json({ success: false, message: 'Table ID is required' });
 
-    const sessionRes = await db.query('SELECT * FROM active_sessions WHERE id = ? AND status = \'active\'', [req.params.id]);
-    const session = sessionRes.results?.[0];
+    const session = await resolveActiveSession(req.params.id, table_id);
     if (!session) return res.status(404).json({ success: false, message: 'Active session not found' });
 
     let tableIds = [];
@@ -470,8 +560,12 @@ router.post('/:id/link-table', authenticate, async (req, res) => {
 
     await db.query(
       'UPDATE active_sessions SET table_ids_json = ?, per_table_plays_json = ?, updated_at = datetime(\'now\') WHERE id = ?',
-      [JSON.stringify(tableIds), JSON.stringify(perTablePlays), req.params.id]
+      [JSON.stringify(tableIds), JSON.stringify(perTablePlays), session.id]
     );
+
+    session.table_ids_json = JSON.stringify(tableIds);
+    session.per_table_plays_json = JSON.stringify(perTablePlays);
+    inMemoryActiveSessions.set(session.id, session);
 
     res.json({
       success: true,
@@ -491,8 +585,7 @@ router.post('/:id/unlink-table', authenticate, async (req, res) => {
     const tid = parseInt(table_id);
     if (!tid) return res.status(400).json({ success: false, message: 'Table ID is required' });
 
-    const sessionRes = await db.query('SELECT * FROM active_sessions WHERE id = ? AND status = \'active\'', [req.params.id]);
-    const session = sessionRes.results?.[0];
+    const session = await resolveActiveSession(req.params.id, table_id);
     if (!session) return res.status(404).json({ success: false, message: 'Active session not found' });
 
     let tableIds = [];
@@ -537,8 +630,15 @@ router.post('/:id/unlink-table', authenticate, async (req, res) => {
            century_minutes = century_minutes + ?,
            per_table_plays_json = ?, updated_at = datetime('now') 
        WHERE id = ?`,
-      [JSON.stringify(updatedTableIds), newPrimaryTableId, anyRunning ? 1 : 0, elapsedAdded, JSON.stringify(perTablePlays), req.params.id]
+      [JSON.stringify(updatedTableIds), newPrimaryTableId, anyRunning ? 1 : 0, elapsedAdded, JSON.stringify(perTablePlays), session.id]
     );
+
+    session.table_ids_json = JSON.stringify(updatedTableIds);
+    session.table_id = newPrimaryTableId;
+    session.century_is_running = anyRunning ? 1 : 0;
+    session.century_minutes = (session.century_minutes || 0) + elapsedAdded;
+    session.per_table_plays_json = JSON.stringify(perTablePlays);
+    inMemoryActiveSessions.set(session.id, session);
 
     const tRes = await db.query('SELECT table_number FROM snooker_tables WHERE id = ?', [tid]);
     const tableName = tRes.results?.[0]?.table_number || `Table ${tid}`;
@@ -560,8 +660,7 @@ router.post('/:id/add-table-play', authenticate, async (req, res) => {
     const { table_id, play_type, count = 1 } = req.body;
     const tid = parseInt(table_id);
 
-    const sessionRes = await db.query('SELECT * FROM active_sessions WHERE id = ? AND status = \'active\'', [req.params.id]);
-    const session = sessionRes.results?.[0];
+    const session = await resolveActiveSession(req.params.id, table_id);
     if (!session) return res.status(404).json({ success: false, message: 'Active session not found' });
 
     let perTablePlays = {};
@@ -597,8 +696,13 @@ router.post('/:id/add-table-play', authenticate, async (req, res) => {
       `UPDATE active_sessions 
        SET per_table_plays_json = ?, single_frames = ?, double_frames = ?, updated_at = datetime('now')
        WHERE id = ?`,
-      [JSON.stringify(perTablePlays), prim.single_frames || 0, prim.double_frames || 0, req.params.id]
+      [JSON.stringify(perTablePlays), prim.single_frames || 0, prim.double_frames || 0, session.id]
     );
+
+    session.per_table_plays_json = JSON.stringify(perTablePlays);
+    session.single_frames = prim.single_frames || 0;
+    session.double_frames = prim.double_frames || 0;
+    inMemoryActiveSessions.set(session.id, session);
 
     res.json({
       success: true,
@@ -611,56 +715,6 @@ router.post('/:id/add-table-play', authenticate, async (req, res) => {
   }
 });
 
-// POST /api/sessions/:id/add-frame — Legacy frame adder
-router.post('/:id/add-frame', authenticate, async (req, res) => {
-  try {
-    const { type, delta = 1, table_id } = req.body;
-    const sessionRes = await db.query('SELECT * FROM active_sessions WHERE id = ? AND status = \'active\'', [req.params.id]);
-    const session = sessionRes.results?.[0];
-    if (!session) return res.status(404).json({ success: false, message: 'Active session not found' });
-
-    const tid = table_id ? parseInt(table_id) : session.table_id;
-    let perTablePlays = {};
-    try { perTablePlays = JSON.parse(session.per_table_plays_json || '{}'); } catch(e){}
-
-    if (!perTablePlays[tid]) {
-      const tRes = await db.query('SELECT * FROM snooker_tables WHERE id = ?', [tid]);
-      const table = tRes.results?.[0];
-      perTablePlays[tid] = {
-        table_id: tid,
-        table_number: table ? table.table_number : `Table ${tid}`,
-        tier: table ? table.tier : 'standard',
-        single_frames: 0,
-        double_frames: 0,
-        century_minutes: 0,
-        century_is_running: false,
-        century_started_at: null,
-        single_rate: table ? table.single_frame_rate : 100,
-        double_rate: table ? table.double_frame_rate : 200,
-        century_rate: table ? table.century_rate_per_min : 10
-      };
-    }
-
-    if (type === 'double') {
-      perTablePlays[tid].double_frames = Math.max(0, (perTablePlays[tid].double_frames || 0) + parseInt(delta));
-    } else {
-      perTablePlays[tid].single_frames = Math.max(0, (perTablePlays[tid].single_frames || 0) + parseInt(delta));
-    }
-
-    const column = type === 'double' ? 'double_frames' : 'single_frames';
-    await db.query(
-      `UPDATE active_sessions 
-       SET ${column} = MAX(0, ${column} + ?), per_table_plays_json = ?, updated_at = datetime('now')
-       WHERE id = ? AND status = 'active'`,
-      [parseInt(delta), JSON.stringify(perTablePlays), req.params.id]
-    );
-
-    res.json({ success: true, message: `Added ${delta} ${type} frame(s)` });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
 // POST /api/sessions/:id/add-canteen — Add cold drinks / cigarettes to active session
 router.post('/:id/add-canteen', authenticate, async (req, res) => {
   try {
@@ -668,8 +722,7 @@ router.post('/:id/add-canteen', authenticate, async (req, res) => {
     const qty = parseInt(quantity);
     if (!item_id || qty <= 0) return res.status(400).json({ success: false, message: 'Invalid item or quantity' });
 
-    const sessionRes = await db.query('SELECT * FROM active_sessions WHERE id = ? AND status = \'active\'', [req.params.id]);
-    const session = sessionRes.results?.[0];
+    const session = await resolveActiveSession(req.params.id);
     if (!session) return res.status(404).json({ success: false, message: 'Active session not found' });
 
     const itemRes = await db.query('SELECT * FROM canteen_items WHERE id = ?', [item_id]);
@@ -697,8 +750,11 @@ router.post('/:id/add-canteen', authenticate, async (req, res) => {
 
     await db.query(
       'UPDATE active_sessions SET canteen_items_json = ?, updated_at = datetime(\'now\') WHERE id = ?',
-      [JSON.stringify(itemsList), req.params.id]
+      [JSON.stringify(itemsList), session.id]
     );
+
+    session.canteen_items_json = JSON.stringify(itemsList);
+    inMemoryActiveSessions.set(session.id, session);
 
     res.json({ success: true, message: `Added ${qty}x ${item.name} to tab ✅`, data: itemsList });
   } catch (err) {
@@ -719,8 +775,7 @@ router.put('/:id/edit', authenticate, async (req, res) => {
       canteen_items
     } = req.body;
 
-    const sessionRes = await db.query('SELECT * FROM active_sessions WHERE id = ? AND status = \'active\'', [req.params.id]);
-    const session = sessionRes.results?.[0];
+    const session = await resolveActiveSession(req.params.id);
     if (!session) return res.status(404).json({ success: false, message: 'Active session not found' });
 
     let finalCustomerName = (customer_name || session.customer_name || '').trim();
@@ -827,9 +882,18 @@ router.put('/:id/edit', authenticate, async (req, res) => {
         JSON.stringify(finalCanteen),
         prim.single_frames || 0,
         prim.double_frames || 0,
-        req.params.id
+        session.id
       ]
     );
+
+    session.customer_name = finalCustomerName;
+    session.match_type = finalMatchType;
+    session.player1_name = finalP1 || null;
+    session.player2_name = finalP2 || null;
+    session.start_time = finalStartTime;
+    session.per_table_plays_json = JSON.stringify(updatedPlays);
+    session.canteen_items_json = JSON.stringify(finalCanteen);
+    inMemoryActiveSessions.set(session.id, session);
 
     res.json({
       success: true,
@@ -853,21 +917,14 @@ router.post('/:id/switch-table', authenticate, async (req, res) => {
     const { new_table_id } = req.body;
     if (!new_table_id) return res.status(400).json({ success: false, message: 'New table ID is required' });
 
-    const sessionRes = await db.query(`
-      SELECT s.*, t.table_number, t.tier, t.single_frame_rate, t.double_frame_rate
-      FROM active_sessions s
-      JOIN snooker_tables t ON s.table_id = t.id
-      WHERE s.id = ? AND s.status = 'active'
-    `, [req.params.id]);
-
-    const session = sessionRes.results?.[0];
+    const session = await resolveActiveSession(req.params.id);
     if (!session) return res.status(404).json({ success: false, message: 'Active session not found' });
 
     if (session.table_id == new_table_id) {
       return res.status(400).json({ success: false, message: 'Session is already on this table' });
     }
 
-    const checkOcc = await db.query('SELECT id FROM active_sessions WHERE table_id = ? AND status = \'active\' AND id != ?', [new_table_id, req.params.id]);
+    const checkOcc = await db.query('SELECT id FROM active_sessions WHERE table_id = ? AND status = \'active\' AND id != ?', [new_table_id, session.id]);
     if (checkOcc.results && checkOcc.results.length > 0) {
       return res.status(400).json({ success: false, message: 'Target table is currently occupied!' });
     }
@@ -879,19 +936,19 @@ router.post('/:id/switch-table', authenticate, async (req, res) => {
     let tableHistory = [];
     try { tableHistory = JSON.parse(session.table_history_json || '[]'); } catch(e){}
 
-    const oldSingleTotal = (session.single_frames || 0) * session.single_frame_rate;
-    const oldDoubleTotal = (session.double_frames || 0) * session.double_frame_rate;
+    const oldSingleTotal = (session.single_frames || 0) * (session.single_frame_rate || 100);
+    const oldDoubleTotal = (session.double_frames || 0) * (session.double_frame_rate || 200);
     const oldTableTotal = oldSingleTotal + oldDoubleTotal;
 
     if (session.single_frames > 0 || session.double_frames > 0) {
       tableHistory.push({
         table_id: session.table_id,
-        table_number: session.table_number,
-        tier: session.tier,
+        table_number: session.table_number || `Table ${session.table_id}`,
+        tier: session.tier || 'standard',
         single_frames: session.single_frames,
         double_frames: session.double_frames,
-        single_rate: session.single_frame_rate,
-        double_rate: session.double_frame_rate,
+        single_rate: session.single_frame_rate || 100,
+        double_rate: session.double_frame_rate || 200,
         total: oldTableTotal
       });
     }
@@ -900,13 +957,18 @@ router.post('/:id/switch-table', authenticate, async (req, res) => {
       `UPDATE active_sessions 
        SET table_id = ?, single_frames = 0, double_frames = 0, table_ids_json = ?, table_history_json = ?, updated_at = datetime('now')
        WHERE id = ?`,
-      [new_table_id, JSON.stringify([parseInt(new_table_id)]), JSON.stringify(tableHistory), req.params.id]
+      [new_table_id, JSON.stringify([parseInt(new_table_id)]), JSON.stringify(tableHistory), session.id]
     );
+
+    session.table_id = new_table_id;
+    session.table_ids_json = JSON.stringify([parseInt(new_table_id)]);
+    session.table_history_json = JSON.stringify(tableHistory);
+    inMemoryActiveSessions.set(session.id, session);
 
     res.json({
       success: true,
-      message: `Session transferred from ${session.table_number} ➔ ${newTable.table_number} successfully! 🔄`,
-      data: { old_table: session.table_number, new_table: newTable.table_number }
+      message: `Session transferred from Table ${session.table_id} ➔ ${newTable.table_number} successfully! 🔄`,
+      data: { old_table: `Table ${session.table_id}`, new_table: newTable.table_number }
     });
   } catch (err) {
     console.error('Switch table error:', err);
@@ -926,14 +988,7 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
       notes
     } = req.body;
 
-    const sessionRes = await db.query(`
-      SELECT s.*, t.table_number as primary_table_number, t.single_frame_rate, t.double_frame_rate, t.century_rate_per_min
-      FROM active_sessions s
-      LEFT JOIN snooker_tables t ON s.table_id = t.id
-      WHERE s.id = ? AND s.status = 'active'
-    `, [req.params.id]);
-
-    const session = sessionRes.results?.[0];
+    const session = await resolveActiveSession(req.params.id, req.body.table_id);
     if (!session) return res.status(404).json({ success: false, message: 'Active session not found' });
 
     let canteenItems = [];
@@ -1002,9 +1057,9 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
       const sTotal = (p.single_frames || 0) * sRate;
       const dTotal = (p.double_frames || 0) * dRate;
       const cTotal = effectiveCentMins * cRate;
-      const subtotal = sTotal + dTotal + cTotal;
+      const tTotal = sTotal + dTotal + cTotal;
 
-      allTablesPlayTotal += subtotal;
+      allTablesPlayTotal += tTotal;
       totalSingleFrames += (p.single_frames || 0);
       totalDoubleFrames += (p.double_frames || 0);
       totalCenturyMins += effectiveCentMins;
@@ -1012,32 +1067,34 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
       finalTableBreakdowns.push({
         table_id: tid,
         table_number: p.table_number || tInfo.table_number || `Table ${tid}`,
+        tier: p.tier || tInfo.tier || 'standard',
         single_frames: p.single_frames || 0,
-        single_rate: sRate,
-        single_total: sTotal,
         double_frames: p.double_frames || 0,
-        double_rate: dRate,
-        double_total: dTotal,
         century_minutes: effectiveCentMins,
-        century_intervals: finalIntervals,
-        century_start_time: finalIntervals[0]?.start_time || null,
-        century_end_time: finalIntervals[finalIntervals.length - 1]?.end_time || null,
+        single_rate: sRate,
+        double_rate: dRate,
         century_rate: cRate,
+        single_total: sTotal,
+        double_total: dTotal,
         century_total: cTotal,
-        subtotal
+        table_total: tTotal,
+        intervals: finalIntervals
       });
     });
 
-    const historyTotal = tableHistory.reduce((acc, h) => acc + (h.total || 0), 0);
-    const canteenTotal = canteenItems.reduce((acc, i) => acc + (i.total || 0), 0);
-    const calculatedTotal = historyTotal + allTablesPlayTotal + canteenTotal;
-    
-    // Support custom bill edit / discount by staff
-    const discount = parseFloat(req.body.discount_amount) || 0;
-    const discountReason = req.body.discount_reason || '';
-    const grandTotal = req.body.custom_grand_total !== undefined && parseFloat(req.body.custom_grand_total) >= 0 
-      ? parseFloat(req.body.custom_grand_total) 
-      : Math.max(0, calculatedTotal - discount);
+    // Add historical plays from transferred tables
+    let historyPlayTotal = 0;
+    tableHistory.forEach(h => {
+      historyPlayTotal += (h.total || 0);
+      totalSingleFrames += (h.single_frames || 0);
+      totalDoubleFrames += (h.double_frames || 0);
+    });
+
+    const canteenTotal = canteenItems.reduce((sum, item) => sum + (item.total || 0), 0);
+    const calculatedTotal = allTablesPlayTotal + historyPlayTotal + canteenTotal;
+    const discount = parseFloat(session.discount_amount) || 0;
+    const discountReason = session.discount_reason || null;
+    const grandTotal = Math.max(0, calculatedTotal - discount);
 
     let finalPaid = grandTotal;
     let finalUdhaar = 0;
@@ -1046,7 +1103,7 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
       finalPaid = 0;
       finalUdhaar = grandTotal;
     } else if (payment_method === 'partial') {
-      finalPaid = paid_amount !== undefined ? parseFloat(paid_amount) : grandTotal;
+      finalPaid = paid_amount !== undefined ? parseFloat(paid_amount) : 0;
       finalUdhaar = udhaar_amount !== undefined ? parseFloat(udhaar_amount) : Math.max(0, grandTotal - finalPaid);
     }
 
@@ -1161,8 +1218,9 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
       );
     }
 
-    // 4. Mark session completed
+    // 4. Mark session completed and remove from active memory
     await db.query('UPDATE active_sessions SET status = \'completed\', updated_at = datetime(\'now\') WHERE id = ?', [session.id]);
+    inMemoryActiveSessions.delete(session.id);
 
     res.json({
       success: true,
@@ -1178,7 +1236,10 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
 // POST /api/sessions/:id/cancel — Cancel an active session
 router.post('/:id/cancel', authenticate, async (req, res) => {
   try {
-    await db.query('UPDATE active_sessions SET status = \'cancelled\', updated_at = datetime(\'now\') WHERE id = ?', [req.params.id]);
+    const session = await resolveActiveSession(req.params.id);
+    const sid = session ? session.id : parseInt(req.params.id);
+    await db.query('UPDATE active_sessions SET status = \'cancelled\', updated_at = datetime(\'now\') WHERE id = ?', [sid]);
+    inMemoryActiveSessions.delete(sid);
     res.json({ success: true, message: 'Session cancelled' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

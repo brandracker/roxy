@@ -93,7 +93,7 @@ async function renderCanteen(selectedDate = null, selectedShift = 'all', selecte
           </div>
         ` : ''}
 
-        <div class="card-body" style="padding:0">
+        <div class="card-body table-responsive" style="padding:0">
           <table class="data-table">
             <thead>
               <tr>

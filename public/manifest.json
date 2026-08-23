@@ -1,0 +1,25 @@
+{
+  "name": "Roxy Snooker Club",
+  "short_name": "Roxy Snooker",
+  "description": "Professional Snooker Club & POS System — Owner: Bilal Ahmad",
+  "start_url": "/",
+  "id": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/assets/roxy_logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/roxy_logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

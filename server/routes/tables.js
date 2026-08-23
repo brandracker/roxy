@@ -62,6 +62,124 @@ router.get('/', authenticate, async (req, res) => {
   }
 });
 
+// POST /api/tables/entry — Quick Table Entry (Single Frame, Double Frame, Century)
+router.post('/entry', authenticate, async (req, res) => {
+  try {
+    const {
+      table_id,
+      entry_type, // 'single_frame' | 'double_frame' | 'century'
+      century_start_time,
+      century_end_time,
+      century_minutes: customMinutes,
+      amount: customAmount,
+      payment_method = 'cash', // 'cash' | 'online' | 'udhaar'
+      payment_proof_image,
+      customer_name,
+      credit_profile_id
+    } = req.body;
+
+    if (!table_id || !entry_type) {
+      return res.status(400).json({ success: false, message: 'Table ID and entry type required' });
+    }
+
+    const tableRes = await db.query('SELECT * FROM snooker_tables WHERE id = ?', [table_id]);
+    const table = tableRes.results?.[0];
+    if (!table) {
+      return res.status(404).json({ success: false, message: 'Table not found' });
+    }
+
+    let calculatedAmount = 0;
+    let minutes = 0;
+
+    if (entry_type === 'single_frame') {
+      calculatedAmount = customAmount !== undefined ? parseFloat(customAmount) : table.single_frame_rate;
+    } else if (entry_type === 'double_frame') {
+      calculatedAmount = customAmount !== undefined ? parseFloat(customAmount) : table.double_frame_rate;
+    } else if (entry_type === 'century') {
+      if (customMinutes && customMinutes > 0) {
+        minutes = parseInt(customMinutes);
+      } else if (century_start_time && century_end_time) {
+        const [sh, sm] = century_start_time.split(':').map(Number);
+        const [eh, em] = century_end_time.split(':').map(Number);
+        let startTotal = sh * 60 + sm;
+        let endTotal = eh * 60 + em;
+        if (endTotal < startTotal) endTotal += 24 * 60;
+        minutes = Math.max(1, endTotal - startTotal);
+      }
+      calculatedAmount = customAmount !== undefined ? parseFloat(customAmount) : minutes * table.century_rate_per_min;
+    }
+
+    const shift = req.user.current_shift || 'day';
+    const payment_status = payment_method === 'udhaar' ? 'pending_udhaar' : 'paid';
+
+    const insertRes = await db.query(
+      `INSERT INTO table_entries (
+        table_id, staff_id, shift, entry_type,
+        century_start_time, century_end_time, century_minutes,
+        amount, payment_method, payment_proof_image,
+        customer_name, credit_profile_id, payment_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        table_id,
+        req.user.id,
+        shift,
+        entry_type,
+        minutes > 0 ? (century_start_time || null) : null,
+        minutes > 0 ? (century_end_time || null) : null,
+        minutes,
+        calculatedAmount,
+        payment_method,
+        payment_proof_image || null,
+        customer_name || null,
+        credit_profile_id || null,
+        payment_status
+      ]
+    );
+
+    const entryId = insertRes.meta?.last_row_id;
+
+    // Handle Udhaar if applicable
+    if (payment_method === 'udhaar' && credit_profile_id) {
+      const typeLabel = entry_type === 'single_frame' ? 'Single Frame' : (entry_type === 'double_frame' ? 'Double Frame' : `Century (${minutes}m)`);
+      const notes = `${table.table_number}: ${typeLabel} (Rs.${calculatedAmount})`;
+
+      await db.query(
+        `INSERT INTO credit_transactions (credit_profile_id, staff_id, type, amount, source, reference_id, notes)
+         VALUES (?, ?, 'udhaar', ?, 'table_play', ?, ?)`,
+        [credit_profile_id, req.user.id, calculatedAmount, entryId, notes]
+      );
+
+      await db.query(
+        `UPDATE credit_profiles 
+         SET total_udhaar = total_udhaar + ?, 
+             remaining_balance = remaining_balance + ?,
+             status = 'pending',
+             updated_at = datetime('now')
+         WHERE id = ?`,
+        [calculatedAmount, calculatedAmount, credit_profile_id]
+      );
+    }
+
+    res.json({
+      success: true,
+      message: `Entry recorded for ${table.table_number}`,
+      data: {
+        id: entryId,
+        table_id,
+        table_number: table.table_number,
+        entry_type,
+        minutes,
+        amount: calculatedAmount,
+        payment_method,
+        shift
+      }
+    });
+  } catch (err) {
+    console.error('Table entry error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // POST /api/tables/order — Master Session Bill Generator
 // Handles: Solo/VS match + Multiple Single Frames + Multiple Double Frames + Century Minutes + Multiple Canteen Items in 1 bill
 router.post('/order', authenticate, async (req, res) => {
@@ -370,13 +488,23 @@ router.get('/entries', authenticate, async (req, res) => {
   }
 });
 
-// PUT /api/tables/entries/:id — Edit an existing table/counter bill entry
+// PUT /api/tables/entries/:id — Edit an existing table/counter bill entry (Staff limited to today only)
 router.put('/entries/:id', authenticate, async (req, res) => {
   try {
     const { amount, customer_name, payment_method, payment_status, shift } = req.body;
     const entryRes = await db.query('SELECT * FROM table_entries WHERE id = ?', [req.params.id]);
     const entry = entryRes.results?.[0];
     if (!entry) return res.status(404).json({ success: false, message: 'Entry not found' });
+
+    // Restrict staff from modifying past day records
+    const today = new Date().toISOString().split('T')[0];
+    const entryDate = entry.created_at ? entry.created_at.split(' ')[0] : '';
+    if (req.user.role !== 'admin' && entryDate !== today) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Staff cannot modify past day records. Only Admin (Owner) has permission to edit historical data.'
+      });
+    }
 
     const newAmount = amount !== undefined ? parseFloat(amount) : entry.amount;
     const newName = customer_name !== undefined ? customer_name : entry.customer_name;
@@ -391,16 +519,43 @@ router.put('/entries/:id', authenticate, async (req, res) => {
       [newAmount, newName, newPm, newStatus, newShift, req.params.id]
     );
 
+    // Record in audit log
+    await db.query(
+      `INSERT INTO audit_log (user_id, action, details) VALUES (?, 'BILL_EDIT', ?)`,
+      [req.user.id, `Edited Bill #${req.params.id} (${entry.customer_name}): Amount changed from Rs.${entry.amount} to Rs.${newAmount}`]
+    );
+
     res.json({ success: true, message: 'Bill entry updated successfully', data: { id: req.params.id, amount: newAmount, customer_name: newName } });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-// DELETE /api/tables/entries/:id — Delete a table entry
+// DELETE /api/tables/entries/:id — Delete a table entry (Staff limited to today only)
 router.delete('/entries/:id', authenticate, async (req, res) => {
   try {
+    const entryRes = await db.query('SELECT * FROM table_entries WHERE id = ?', [req.params.id]);
+    const entry = entryRes.results?.[0];
+    if (!entry) return res.status(404).json({ success: false, message: 'Entry not found' });
+
+    // Restrict staff from deleting past day records
+    const today = new Date().toISOString().split('T')[0];
+    const entryDate = entry.created_at ? entry.created_at.split(' ')[0] : '';
+    if (req.user.role !== 'admin' && entryDate !== today) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Staff cannot delete past day records. Only Admin (Owner) has permission to delete historical data.'
+      });
+    }
+
     await db.query('DELETE FROM table_entries WHERE id = ?', [req.params.id]);
+
+    // Record in audit log
+    await db.query(
+      `INSERT INTO audit_log (user_id, action, details) VALUES (?, 'BILL_DELETE', ?)`,
+      [req.user.id, `Deleted Bill #${req.params.id} for ${entry.customer_name} (Amount: Rs.${entry.amount})`]
+    );
+
     res.json({ success: true, message: 'Entry deleted successfully' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

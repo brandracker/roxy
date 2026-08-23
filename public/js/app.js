@@ -8,8 +8,18 @@ function getUser()       { return JSON.parse(localStorage.getItem('roxy_user') |
 function setUser(user)   { localStorage.setItem('roxy_user', JSON.stringify(user)); }
 function clearAuth()     { localStorage.removeItem('roxy_token'); localStorage.removeItem('roxy_user'); }
 
-// ── HTTP Helper ───────────────────────────────────────────
+// ── HTTP Helper with Offline-First Fallback ────────────────
 async function http(method, path, body = null) {
+  // If explicitly offline via browser navigator, use local engine
+  if (!navigator.onLine && window.RoxySyncEngine) {
+    if (method === 'GET') {
+      if (path.includes('/sessions/active')) return { success: true, data: window.RoxySyncEngine.getLocalActiveSessions() };
+      if (path.includes('/tables/entries')) return { success: true, data: window.RoxySyncEngine.getLocalEntries() };
+    } else {
+      return window.RoxySyncEngine.handleOptimisticOffline(path, method, body);
+    }
+  }
+
   const opts = {
     method,
     headers: {
@@ -21,7 +31,7 @@ async function http(method, path, body = null) {
 
   try {
     const res = await fetch(API + path, opts);
-    const data = await res.json();
+    const data = await res.json().catch(() => null);
 
     if (res.status === 401 || res.status === 403) {
       if (path !== '/auth/login') {
@@ -31,10 +41,27 @@ async function http(method, path, body = null) {
         return null;
       }
     }
+
+    // Cache successful responses locally for offline resilience
+    if (res.ok && data?.success && window.RoxySyncEngine) {
+      if (method === 'GET') {
+        if (path.includes('/sessions/active')) window.RoxySyncEngine.saveLocalActiveSessions(data.data);
+        if (path.includes('/tables/entries')) window.RoxySyncEngine.saveLocalEntries(data.data);
+      }
+    }
+
     return data;
   } catch (err) {
-    console.error('Fetch error:', err);
-    toast('Network connection error', 'error');
+    console.warn('Network request failed, falling back to offline engine:', err);
+    if (window.RoxySyncEngine) {
+      if (method === 'GET') {
+        if (path.includes('/sessions/active')) return { success: true, data: window.RoxySyncEngine.getLocalActiveSessions() };
+        if (path.includes('/tables/entries')) return { success: true, data: window.RoxySyncEngine.getLocalEntries() };
+      } else {
+        return window.RoxySyncEngine.handleOptimisticOffline(path, method, body);
+      }
+    }
+    toast('Working in Offline Mode ⚡', 'warning');
     return null;
   }
 }
@@ -114,6 +141,13 @@ function formatCurrency(val) {
 
 function formatDate(str) {
   if (!str) return '—';
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    const parts = str.split('T')[0].split(' ')[0].split('-');
+    if (parts.length === 3) {
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return `${parts[2]}-${months[parseInt(parts[1], 10) - 1]}-${parts[0]}`;
+    }
+  }
   return new Date(str).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
@@ -201,9 +235,36 @@ const pages = {
   }
 };
 
+function toggleMobileSidebar() {
+  const sb = document.getElementById('sidebar');
+  const bd = document.getElementById('sidebarBackdrop');
+  if (!sb) return;
+  const isOpen = sb.classList.toggle('open');
+  if (bd) bd.classList.toggle('open', isOpen);
+}
+
+function closeMobileSidebar() {
+  document.getElementById('sidebar')?.classList.remove('open');
+  document.getElementById('sidebarBackdrop')?.classList.remove('open');
+}
+
+window.toggleMobileSidebar = toggleMobileSidebar;
+window.closeMobileSidebar = closeMobileSidebar;
+
+// Close on Escape key
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeMobileSidebar();
+    closeModal();
+    closeLightbox();
+  }
+});
+
 function navigate(pageName) {
   const p = pages[pageName];
   if (!p) return;
+
+  closeMobileSidebar();
 
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
   document.querySelector(`[data-page="${pageName}"]`)?.classList.add('active');
@@ -245,4 +306,134 @@ function quickFill(user, pass) {
   document.getElementById('username').value = user;
   document.getElementById('password').value = pass;
 }
+
+// ── Quick New Customer Helper (Inside Checkout / Canteen Modals) ───────
+window.toggleQuickCustomerForm = function(targetSelectId = 'chkCreditProfileId') {
+  const box = document.getElementById('quickCustomerBox') || document.getElementById('canteenQuickCustomerBox');
+  if (!box) return;
+  const isHidden = box.classList.contains('hidden');
+  if (isHidden) {
+    box.classList.remove('hidden');
+    // Pre-fill name if customer name is available in modal
+    const custNameInput = document.getElementById('quickCustName') || document.getElementById('canteenQuickCustName');
+    if (custNameInput && !custNameInput.value) {
+      const activeCust = document.getElementById('chkCustomerName')?.value || '';
+      if (activeCust) custNameInput.value = activeCust;
+    }
+    // Set default due date to 7 days from today
+    const dueDateInput = document.getElementById('quickCustDueDate') || document.getElementById('canteenQuickCustDueDate');
+    if (dueDateInput && !dueDateInput.value) {
+      const d = new Date();
+      d.setDate(d.getDate() + 7);
+      dueDateInput.value = d.toISOString().split('T')[0];
+    }
+    custNameInput?.focus();
+  } else {
+    box.classList.add('hidden');
+  }
+};
+
+window.submitQuickCustomer = async function(targetSelectId = 'chkCreditProfileId') {
+  const nameEl  = document.getElementById('quickCustName') || document.getElementById('canteenQuickCustName');
+  const phoneEl = document.getElementById('quickCustPhone') || document.getElementById('canteenQuickCustPhone');
+  const dueEl   = document.getElementById('quickCustDueDate') || document.getElementById('canteenQuickCustDueDate');
+
+  const full_name = nameEl?.value.trim();
+  const phone     = phoneEl?.value.trim();
+  const due_date  = dueEl?.value;
+
+  if (!full_name) {
+    toast('Customer name is required', 'error');
+    nameEl?.focus();
+    return;
+  }
+  if (!phone) {
+    toast('Phone number is required for Udhaar account', 'error');
+    phoneEl?.focus();
+    return;
+  }
+
+  try {
+    const res = await post('/credit/profiles', {
+      full_name,
+      phone,
+      due_date: due_date || null
+    });
+
+    if (res?.success) {
+      toast(`Customer profile "${full_name}" created!`, 'success');
+
+      const newProfile = res.data || { id: res.profile_id, full_name, phone, remaining_balance: 0 };
+      
+      // Update creditProfiles array in window/memory if present
+      if (typeof creditProfiles !== 'undefined' && Array.isArray(creditProfiles)) {
+        creditProfiles.unshift(newProfile);
+      }
+
+      // Add to target select dropdown and select it
+      const selectIds = [targetSelectId, 'chkCreditProfileId', 'canteenCreditProfileId', 'directSaleCreditProfileId'];
+      selectIds.forEach(id => {
+        const sel = document.getElementById(id);
+        if (sel) {
+          const opt = document.createElement('option');
+          opt.value = newProfile.id;
+          opt.textContent = `${newProfile.full_name} (${newProfile.phone}) — Balance: Rs.${newProfile.remaining_balance || 0}`;
+          sel.appendChild(opt);
+          sel.value = newProfile.id;
+        }
+      });
+
+      // Hide the quick box and reset inputs
+      const box = document.getElementById('quickCustomerBox') || document.getElementById('canteenQuickCustomerBox');
+      if (box) box.classList.add('hidden');
+      if (nameEl) nameEl.value = '';
+      if (phoneEl) phoneEl.value = '';
+    } else {
+      toast(res?.message || 'Failed to create customer profile', 'error');
+    }
+  } catch(err) {
+    toast('Network error creating customer profile', 'error');
+  }
+};
+
+window.toggleCanteenQuickCustomer = function() {
+  window.toggleQuickCustomerForm('canteenCreditProfileId');
+};
+
+window.submitCanteenQuickCustomer = function() {
+  window.submitQuickCustomer('canteenCreditProfileId');
+};
+
+// ── PWA Installation & Service Worker ─────────────────────────
+let deferredPwaPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPwaPrompt = e;
+  const pwaBtn = document.getElementById('pwaInstallBtn');
+  if (pwaBtn) pwaBtn.style.display = 'flex';
+});
+
+window.installPwaApp = async function() {
+  if (!deferredPwaPrompt) {
+    return toast('App can be installed directly from your browser menu ("Add to Home screen" / "Install App")', 'info');
+  }
+  deferredPwaPrompt.prompt();
+  const { outcome } = await deferredPwaPrompt.userChoice;
+  if (outcome === 'accepted') {
+    toast('Roxy Snooker App is being installed! 📱', 'success');
+  }
+  deferredPwaPrompt = null;
+  const pwaBtn = document.getElementById('pwaInstallBtn');
+  if (pwaBtn) pwaBtn.style.display = 'none';
+};
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(err => {
+      console.warn('PWA Service Worker Registration:', err);
+    });
+  });
+}
+
+
 

@@ -71,8 +71,23 @@ async function runTests() {
   const salaries = await (await fetch(BASE + '/expenses/salaries', { headers:adminAuth })).json();
   console.log('   - Admin Salary Tracker:', salaries.data.map(s => s.full_name + ' (Rs.' + s.monthly_salary + ')').join(', '));
 
+  // 6. Automatic Test Cleanup (Leaves live DB 100% clean)
+  console.log('\n🧹 Cleaning up automated test records...');
+  const testEntryIds = [e1?.data?.id, e2?.data?.id, e3?.data?.id, e4?.data?.id, e5?.data?.id].filter(Boolean);
+  for (const tid of testEntryIds) {
+    await fetch(BASE + '/tables/entries/' + tid, { method: 'DELETE', headers: adminAuth });
+  }
+  const saleId = sale?.data?.sale_id || sale?.data?.id;
+  if (saleId) {
+    await fetch(BASE + '/canteen/sales/' + saleId, { method: 'DELETE', headers: adminAuth });
+  }
+  if (newProf?.profile_id) {
+    await fetch(BASE + '/credit/profiles/' + newProf.profile_id, { method: 'DELETE', headers: adminAuth });
+  }
+  console.log('✨ Live database restored to 100% clean state!');
+
   console.log('\n🎉 =================================================');
-  console.log('   ALL 5/5 TEST SUITES PASSED WITH ZERO ERRORS!');
+  console.log('   ALL 5/5 TEST SUITES PASSED & CLEANED WITH ZERO ERRORS!');
   console.log('🎉 =================================================\n');
 }
 

@@ -36,16 +36,23 @@ CREATE TABLE IF NOT EXISTS table_entries (
   table_id              INTEGER REFERENCES snooker_tables(id),
   staff_id              INTEGER REFERENCES users(id),
   shift                 TEXT    NOT NULL DEFAULT 'day', -- 'day' | 'night'
-  entry_type            TEXT    NOT NULL,               -- 'single_frame' | 'double_frame' | 'century'
+  entry_type            TEXT    NOT NULL,               -- 'single_frame' | 'double_frame' | 'century' | 'session_bill'
+  single_frames_count   INTEGER DEFAULT 0,
+  double_frames_count   INTEGER DEFAULT 0,
+  match_type            TEXT    DEFAULT 'solo',
+  player2_name          TEXT,
   century_start_time    TEXT,
   century_end_time      TEXT,
   century_minutes       INTEGER DEFAULT 0,
   amount                REAL    NOT NULL,
-  payment_method        TEXT    NOT NULL DEFAULT 'cash', -- 'cash' | 'online' | 'udhaar'
+  paid_amount           REAL    DEFAULT 0,
+  udhaar_amount         REAL    DEFAULT 0,
+  payment_method        TEXT    NOT NULL DEFAULT 'cash', -- 'cash' | 'online' | 'udhaar' | 'partial'
   payment_proof_image   TEXT,                           -- Base64 or image URL/path for online transfer screenshot
   customer_name         TEXT,
   credit_profile_id     INTEGER REFERENCES credit_profiles(id),
-  payment_status        TEXT    NOT NULL DEFAULT 'paid', -- 'paid' | 'pending_udhaar'
+  payment_status        TEXT    NOT NULL DEFAULT 'paid', -- 'paid' | 'pending_udhaar' | 'partial_udhaar'
+  session_items_json    TEXT,
   created_at            TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -76,7 +83,9 @@ CREATE TABLE IF NOT EXISTS canteen_sales (
   quantity              INTEGER NOT NULL DEFAULT 1,
   unit_price            REAL    NOT NULL,
   total_amount          REAL    NOT NULL,
-  payment_method        TEXT    NOT NULL DEFAULT 'cash', -- 'cash' | 'online' | 'udhaar'
+  paid_amount           REAL    DEFAULT 0,
+  udhaar_amount         REAL    DEFAULT 0,
+  payment_method        TEXT    NOT NULL DEFAULT 'cash', -- 'cash' | 'online' | 'udhaar' | 'partial'
   payment_proof_image   TEXT,
   customer_name         TEXT,
   credit_profile_id     INTEGER REFERENCES credit_profiles(id),
@@ -135,3 +144,105 @@ CREATE TABLE IF NOT EXISTS audit_log (
   details     TEXT,
   created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Active Live Sessions
+CREATE TABLE IF NOT EXISTS active_sessions (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  table_id            INTEGER NOT NULL REFERENCES snooker_tables(id),
+  staff_id            INTEGER REFERENCES users(id),
+  customer_name       TEXT NOT NULL,
+  match_type          TEXT DEFAULT 'solo',
+  player1_name        TEXT,
+  player2_name        TEXT,
+  start_time          TEXT NOT NULL,
+  single_frames       INTEGER DEFAULT 0,
+  double_frames       INTEGER DEFAULT 0,
+  century_minutes     INTEGER DEFAULT 0,
+  century_is_running  INTEGER DEFAULT 0,
+  century_started_at  TEXT,
+  canteen_items_json  TEXT DEFAULT '[]',
+  table_history_json  TEXT DEFAULT '[]',
+  table_ids_json      TEXT DEFAULT '[]',
+  per_table_plays_json TEXT DEFAULT '{}',
+  status              TEXT DEFAULT 'active',
+  created_at          TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Membership Types
+CREATE TABLE IF NOT EXISTS membership_types (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  name           TEXT NOT NULL,
+  name_ur        TEXT,
+  duration_days  INTEGER DEFAULT 30,
+  price          REAL NOT NULL,
+  created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Members
+CREATE TABLE IF NOT EXISTS members (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  membership_type_id  INTEGER REFERENCES membership_types(id),
+  full_name           TEXT NOT NULL,
+  phone               TEXT,
+  start_date          TEXT,
+  end_date            TEXT,
+  status              TEXT DEFAULT 'active',
+  notes               TEXT,
+  created_at          TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Payment Types
+CREATE TABLE IF NOT EXISTS payment_types (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  name     TEXT NOT NULL,
+  name_ur  TEXT
+);
+
+-- Payments
+CREATE TABLE IF NOT EXISTS payments (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  member_id        INTEGER REFERENCES members(id),
+  session_id       INTEGER,
+  staff_id         INTEGER REFERENCES users(id),
+  payment_type_id  INTEGER REFERENCES payment_types(id),
+  category         TEXT NOT NULL,
+  amount           REAL NOT NULL,
+  description      TEXT,
+  paid_at          TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Inventory Categories
+CREATE TABLE IF NOT EXISTS inventory_categories (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  name     TEXT NOT NULL,
+  name_ur  TEXT
+);
+
+-- Inventory Items
+CREATE TABLE IF NOT EXISTS inventory_items (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  category_id      INTEGER REFERENCES inventory_categories(id),
+  name             TEXT NOT NULL,
+  name_ur          TEXT,
+  quantity         INTEGER NOT NULL DEFAULT 0,
+  unit             TEXT NOT NULL DEFAULT 'pcs',
+  condition        TEXT DEFAULT 'good',
+  low_stock_alert  INTEGER NOT NULL DEFAULT 2,
+  notes            TEXT,
+  created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Inventory Logs
+CREATE TABLE IF NOT EXISTS inventory_logs (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id           INTEGER REFERENCES inventory_items(id),
+  user_id           INTEGER REFERENCES users(id),
+  action            TEXT NOT NULL,
+  quantity_changed  INTEGER DEFAULT 0,
+  details           TEXT,
+  notes             TEXT,
+  created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+);
+

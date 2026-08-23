@@ -165,6 +165,21 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
     });
 
     content.innerHTML = `
+      ${!isToday && user?.role !== 'admin' ? `
+        <!-- Past Date Lock Alert Banner for Staff -->
+        <div class="banner-past-date" style="background:rgba(255,140,0,0.12);border:1px solid var(--neon-orange);padding:14px 18px;border-radius:12px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <i class="fa-solid fa-lock" style="color:var(--neon-orange);font-size:1.5rem;"></i>
+            <div>
+              <div style="font-weight:800;color:var(--neon-orange);font-size:0.95rem;">Past Date (Read-Only Mode) — پرانی تاریخ مقفل ہے</div>
+              <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:2px;">Staff cannot start new sessions or add bills on past dates. Switch back to <strong>Today</strong> to record live bills.</div>
+            </div>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="handleTableQuickDate('today')" style="font-weight:700;">
+            <i class="fa-solid fa-calendar-day" style="margin-right:4px;"></i> Switch to Today (آج کی تاریخ)
+          </button>
+        </div>
+      ` : ''}
 
       <!-- ── TABLE STATUS STRIP ─────────────────────────────── -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:24px;">
@@ -173,6 +188,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
           const isLive = !!session;
           const tPlay = session?.per_table_plays?.[t.id] || {};
           const isCentury = !!tPlay.century_is_running;
+          const isPastAndStaff = !isToday && user?.role !== 'admin';
 
           return `
             <div style="
@@ -214,18 +230,24 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                       <i class="fa-solid fa-stopwatch"></i> Century
                     </button>
                   `}
-                  <button class="btn btn-outline btn-sm" style="flex:1;padding:6px 4px;font-size:0.75rem;border-color:var(--neon-cyan);color:var(--neon-cyan);font-weight:800;" onclick="openGroupCheckoutModal(${session.id})">
+                  <button class="btn btn-outline btn-sm" style="flex:1;padding:6px 4px;font-size:0.75rem;border-color:var(--neon-cyan);color:var(--neon-cyan);font-weight:800;" onclick="openCheckoutSessionModal(${session.id})">
                     <i class="fa-solid fa-receipt"></i> Checkout
                   </button>
                 </div>
               ` : `
                 <div style="display:flex;gap:6px;margin-top:8px;">
-                  <button class="btn-wizard-start" style="flex:1;padding:8px 4px;font-size:0.82rem;border-radius:6px;" onclick="openNewSessionModal(${t.id})">
-                    <i class="fa-solid fa-play"></i> Start
-                  </button>
-                  <button class="btn btn-outline btn-sm" style="flex:1;padding:8px 4px;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);font-weight:800;border-radius:6px;" onclick="openNewSessionModalWithCentury(${t.id})">
-                    <i class="fa-solid fa-stopwatch"></i> Century
-                  </button>
+                  ${isPastAndStaff ? `
+                    <button class="btn btn-ghost btn-sm" style="flex:1;padding:8px 4px;font-size:0.78rem;color:var(--text-muted);border:1px dashed var(--border);" onclick="toast('Past date is locked for staff. Switch to Today to record live sessions.','warning')">
+                      <i class="fa-solid fa-lock" style="margin-right:3px;"></i> Past Locked
+                    </button>
+                  ` : `
+                    <button class="btn-wizard-start" style="flex:1;padding:8px 4px;font-size:0.82rem;border-radius:6px;" onclick="openNewSessionModal(${t.id})">
+                      <i class="fa-solid fa-play"></i> Start
+                    </button>
+                    <button class="btn btn-outline btn-sm" style="flex:1;padding:8px 4px;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);font-weight:800;border-radius:6px;" onclick="openNewSessionModalWithCentury(${t.id})">
+                      <i class="fa-solid fa-stopwatch"></i> Century
+                    </button>
+                  `}
                 </div>
               `}
             </div>
@@ -364,61 +386,50 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
         `}
       </div>
 
-      <!-- ── QUICK CANTEEN BAR ───────────────────────────────── -->
-      <!-- ── QUICK CANTEEN BAR ───────────────────────────────── -->
-      <div class="card" style="margin-bottom:20px;padding:14px 18px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <i class="fa-solid fa-cookie-bite" style="font-size:1.3rem;color:var(--neon-green);"></i>
-            <div>
-              <strong style="color:var(--neon-cyan);font-size:0.92rem;">Direct Canteen Sale — کینٹین فوری فروخت</strong>
-              <div class="text-muted text-sm">Sell cigarettes or cold drinks directly at counter</div>
-            </div>
-          </div>
-
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <select id="directCanteenItemSelect" style="min-width:230px;padding:8px 12px;background:var(--bg-input);border:1px solid #282828;border-radius:8px;color:var(--text-primary);font-size:0.88rem;">
-              <option value="">-- Select Cigarette or Drink --</option>
-              <optgroup label="Cigarettes">
-                ${currentCanteenItems.filter(i => i.category === 'cigarettes').map(i => `
-                  <option value="${i.id}">${i.name} — Rs.${i.sell_price} (Stock: ${i.stock_quantity})</option>
-                `).join('')}
-              </optgroup>
-              <optgroup label="Cold Drinks & Water">
-                ${currentCanteenItems.filter(i => i.category === 'cold_drinks').map(i => `
-                  <option value="${i.id}">${i.name} — Rs.${i.sell_price} (Stock: ${i.stock_quantity})</option>
-                `).join('')}
-              </optgroup>
-            </select>
-
-            <input type="number" id="directCanteenQty" value="1" min="1" style="width:55px;padding:8px;text-align:center;background:var(--bg-input);border:1px solid #282828;border-radius:8px;color:var(--text-primary);font-weight:700;">
-
-            <button class="btn btn-primary btn-sm" onclick="handleDirectCanteenSale()" style="padding:8px 14px;">
-              <i class="fa-solid fa-bolt" style="margin-right:4px;"></i> Sell
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── TABLES BILLS & SESSIONS HISTORY LOG ────────────────── -->
+      <!-- ── TABLES BILLS, CANTEEN & WASOOLI HISTORY LOG ───────── -->
       <div class="card">
         <div class="card-header" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div class="card-title">
             <span><i class="fa-solid fa-list-check" style="color:var(--neon-cyan);margin-right:8px;"></i> Tables Counter Bills & Activity History — ٹیبل انٹری لاگ (${recentTableEntries.length})</span>
           </div>
           <div style="font-size:0.85rem;color:var(--text-muted);">
-            Viewing: <strong style="color:var(--neon-cyan);">${formatDate(dateVal)}</strong> · Shift: <strong style="color:var(--neon-purple);">${selectedShift.toUpperCase()}</strong> · Filter: <strong style="color:var(--neon-gold);">${selectedTableId === 'all' ? 'All Tables & Lounge' : selectedTableId === 'lounge' ? 'Lounge Tabs' : 'Table ' + selectedTableId}</strong>
+            Viewing: <strong style="color:var(--neon-cyan);">${formatDate(dateVal)}</strong>
           </div>
         </div>
 
-        <!-- ── TABLES BILLS, CANTEEN & WASOOLI HISTORY LOG ───────── -->
         ${(() => {
           const combinedActivities = [
             ...recentTableEntries.map(e => ({ ...e, _kind: 'table_entry' })),
             ...recentWasooliEntries.map(w => ({ ...w, _kind: 'wasooli' }))
           ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-          const tableBillsTotal = recentTableEntries.reduce((acc, e) => acc + (e.amount || 0), 0);
+          let tablePlaysTotal = 0;
+          let canteenItemsTotal = 0;
+          let combinedBillsTotal = 0;
+
+          recentTableEntries.forEach(e => {
+            combinedBillsTotal += (e.amount || 0);
+            let parsed = null;
+            try { if (e.session_items_json) parsed = JSON.parse(e.session_items_json); } catch(err){}
+            if (parsed) {
+              let tSub = 0;
+              if (parsed.tables && parsed.tables.length > 0) {
+                parsed.tables.forEach(tb => {
+                  const sTotal = tb.single_total !== undefined ? tb.single_total : ((tb.single_frames || 0) * (tb.single_rate || 100));
+                  const dTotal = tb.double_total !== undefined ? tb.double_total : ((tb.double_frames || 0) * (tb.double_rate || 200));
+                  const cTotal = tb.century_total !== undefined ? tb.century_total : ((tb.century_minutes || 0) * (tb.century_rate || 10));
+                  tSub += (sTotal + dTotal + cTotal);
+                });
+              }
+              tablePlaysTotal += tSub;
+              if (parsed.canteen_items && parsed.canteen_items.length > 0) {
+                canteenItemsTotal += parsed.canteen_items.reduce((acc, c) => acc + (c.total || (c.quantity * c.unit_price) || 0), 0);
+              }
+            } else {
+              tablePlaysTotal += (e.amount || 0);
+            }
+          });
+
           const wasooliTotal = recentWasooliEntries.reduce((acc, w) => acc + (w.amount || 0), 0);
 
           const totalCashCollected = recentTableEntries.filter(e => e.payment_method === 'cash').reduce((acc, e) => acc + (e.paid_amount || e.amount || 0), 0)
@@ -434,17 +445,20 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
           return `
             <!-- Tables Entries Summary Bar -->
             ${combinedActivities.length > 0 ? `
-              <div style="padding:12px 16px;background:#141414;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:16px;align-items:center;font-size:0.85rem;">
-                <span>Total: <strong style="color:var(--neon-cyan);">${combinedActivities.length}</strong></span>
-                <span>Table & Canteen: <strong style="color:var(--neon-gold);font-size:1.02rem;">${formatCurrency(tableBillsTotal)}</strong></span>
-                <span><i class="fa-solid fa-hand-holding-dollar" style="color:var(--neon-green);margin-right:4px;"></i> Wasooli: <strong style="color:var(--neon-green);font-size:1.05rem;">+${formatCurrency(wasooliTotal)}</strong></span>
-                <span><i class="fa-solid fa-money-bill-wave" style="color:var(--neon-green);margin-right:4px;"></i> Cash: <strong style="color:var(--neon-green);">${formatCurrency(totalCashCollected)}</strong></span>
-                <span><i class="fa-solid fa-mobile-screen" style="color:var(--neon-purple);margin-right:4px;"></i> Online: <strong style="color:var(--neon-purple);">${formatCurrency(totalOnlineCollected)}</strong></span>
-                <span><i class="fa-solid fa-book-bookmark" style="color:var(--neon-red);margin-right:4px;"></i> Udhaar: <strong style="color:var(--neon-red);">${formatCurrency(totalUdhaarIssued)}</strong></span>
+              <div style="padding:12px 16px;background:#141414;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:0.85rem;">
+                <span>Total Bills: <strong style="color:var(--neon-cyan);">${combinedActivities.length}</strong></span>
+                <span><i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:3px;"></i> Table Plays: <strong style="color:var(--neon-cyan);font-size:1.02rem;">${formatCurrency(tablePlaysTotal)}</strong></span>
+                <span><i class="fa-solid fa-mug-hot" style="color:var(--neon-purple);margin-right:3px;"></i> Canteen: <strong style="color:var(--neon-purple);font-size:1.02rem;">${formatCurrency(canteenItemsTotal)}</strong></span>
+                <span><i class="fa-solid fa-receipt" style="color:var(--neon-gold);margin-right:3px;"></i> Total Billed: <strong style="color:var(--neon-gold);font-size:1.05rem;">${formatCurrency(combinedBillsTotal)}</strong></span>
+                <span><i class="fa-solid fa-hand-holding-dollar" style="color:var(--neon-green);margin-right:3px;"></i> Wasooli: <strong style="color:var(--neon-green);font-size:1.05rem;">+${formatCurrency(wasooliTotal)}</strong></span>
+                <span><i class="fa-solid fa-money-bill-wave" style="color:var(--neon-green);margin-right:3px;"></i> Cash: <strong style="color:var(--neon-green);">${formatCurrency(totalCashCollected)}</strong></span>
+                <span><i class="fa-solid fa-mobile-screen" style="color:var(--neon-purple);margin-right:3px;"></i> Online: <strong style="color:var(--neon-purple);">${formatCurrency(totalOnlineCollected)}</strong></span>
+                <span><i class="fa-solid fa-book-bookmark" style="color:var(--neon-red);margin-right:3px;"></i> Udhaar: <strong style="color:var(--neon-red);">${formatCurrency(totalUdhaarIssued)}</strong></span>
               </div>
             ` : ''}
 
-            <div class="card-body" style="padding:0">
+            <!-- ── DESKTOP TABLE VIEW ───────────────────────── -->
+            <div class="card-body table-responsive desktop-activity-table" style="padding:0">
               <table class="data-table">
                 <thead>
                   <tr>
@@ -512,7 +526,9 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                     let parsed = null;
                     try { if (e.session_items_json) parsed = JSON.parse(e.session_items_json); } catch(err){}
 
-                    const summaryLines = [];
+                    const tableLines = [];
+                    let rowTableTotal = 0;
+                    let rowCanteenTotal = 0;
 
                     if (parsed && parsed.tables && parsed.tables.length > 0) {
                       parsed.tables.forEach(tb => {
@@ -525,26 +541,39 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                             : (tb.century_start_time && tb.century_end_time ? ` (${formatTime12h(tb.century_start_time)} ➔ ${formatTime12h(tb.century_end_time)})` : '');
                           parts.push(`${tb.century_minutes}m Century${timeSpan}`);
                         }
-                        if (parts.length > 0) summaryLines.push(`${tb.table_number}: ${parts.join(', ')}`);
+                        const sTotal = tb.single_total !== undefined ? tb.single_total : ((tb.single_frames || 0) * (tb.single_rate || 100));
+                        const dTotal = tb.double_total !== undefined ? tb.double_total : ((tb.double_frames || 0) * (tb.double_rate || 200));
+                        const cTotal = tb.century_total !== undefined ? tb.century_total : ((tb.century_minutes || 0) * (tb.century_rate || 10));
+                        const tSub = sTotal + dTotal + cTotal;
+                        rowTableTotal += tSub;
+
+                        if (parts.length > 0) {
+                          tableLines.push(`${tb.table_number}: ${parts.join(', ')} (Rs.${tSub})`);
+                        } else {
+                          tableLines.push(`${tb.table_number}: 0 Plays (Rs.0)`);
+                        }
                       });
                     } else {
-                      if (e.single_frames_count > 0) summaryLines.push(`${e.single_frames_count}x Single`);
-                      if (e.double_frames_count > 0) summaryLines.push(`${e.double_frames_count}x Double`);
+                      if (e.single_frames_count > 0) tableLines.push(`${e.single_frames_count}x Single`);
+                      if (e.double_frames_count > 0) tableLines.push(`${e.double_frames_count}x Double`);
                       if (e.century_minutes > 0) {
                         const timeSpan = (e.century_start_time && e.century_end_time)
                           ? ` (${formatTime12h(e.century_start_time)} ➔ ${formatTime12h(e.century_end_time)})`
                           : '';
-                        summaryLines.push(`${e.century_minutes}m Century${timeSpan}`);
+                        tableLines.push(`${e.century_minutes}m Century${timeSpan}`);
                       }
+                      rowTableTotal = e.amount || 0;
                     }
 
+                    const canteenLines = [];
                     if (parsed && parsed.canteen_items && parsed.canteen_items.length > 0) {
+                      rowCanteenTotal = parsed.canteen_items.reduce((acc, c) => acc + (c.total || (c.quantity * c.unit_price) || 0), 0);
                       const canteenStr = parsed.canteen_items.map(c => `${c.quantity}x ${c.name}`).join(', ');
-                      summaryLines.push(`Canteen: ${canteenStr}`);
+                      canteenLines.push(`Canteen: ${canteenStr} (Rs.${rowCanteenTotal})`);
                     }
 
                     if (parsed && parsed.discount_amount > 0) {
-                      summaryLines.push(`Discount: -Rs.${parsed.discount_amount}`);
+                      canteenLines.push(`Discount: -Rs.${parsed.discount_amount}`);
                     }
 
                     return `
@@ -557,8 +586,10 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                           </div>
                         </td>
                         <td>
-                          <div style="font-size:0.85rem;">
-                            ${summaryLines.length > 0 ? summaryLines.join(' | ') : (e.entry_type || 'Session')}
+                          <div style="font-size:0.85rem;line-height:1.4;">
+                            ${tableLines.length > 0 ? `<div><i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:4px;"></i>${tableLines.join(' | ')}</div>` : ''}
+                            ${canteenLines.length > 0 ? `<div style="color:var(--neon-purple);margin-top:2px;"><i class="fa-solid fa-mug-hot" style="margin-right:4px;"></i>${canteenLines.join(' | ')}</div>` : ''}
+                            ${tableLines.length === 0 && canteenLines.length === 0 ? (e.entry_type || 'Session') : ''}
                           </div>
                         </td>
                         <td>
@@ -576,7 +607,13 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                             `<span class="badge badge-danger"><i class="fa-solid fa-book-bookmark"></i> Udhaar (${e.credit_customer_name || 'Customer'})</span>`
                           }
                         </td>
-                        <td><strong style="color:var(--neon-gold);font-size:1rem;">${formatCurrency(e.amount)}</strong></td>
+                        <td>
+                          <strong style="color:var(--neon-gold);font-size:1.02rem;">${formatCurrency(e.amount)}</strong>
+                          <div style="margin-top:3px;display:flex;gap:4px;flex-wrap:wrap;">
+                            <span class="badge ${rowTableTotal > 0 ? 'badge-info' : 'badge-ghost'}" style="font-size:0.68rem;padding:1px 5px;">Table: Rs.${rowTableTotal}</span>
+                            ${rowCanteenTotal > 0 ? `<span class="badge badge-purple" style="font-size:0.68rem;padding:1px 5px;">Canteen: Rs.${rowCanteenTotal}</span>` : ''}
+                          </div>
+                        </td>
                         <td>
                           <div style="font-size:0.8rem;color:var(--text-primary)">${e.staff_name || '—'}</div>
                           <span class="badge ${e.shift === 'night' ? 'badge-purple' : 'badge-info'}" style="font-size:0.68rem;padding:1px 6px;">
@@ -584,25 +621,196 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                           </span>
                         </td>
                         <td style="text-align:center;">
-                          <div class="flex gap-2 justify-center">
-                            <button class="btn btn-ghost btn-sm" style="color:var(--neon-gold);padding:4px 8px;font-size:0.78rem;" onclick="openEditTableEntryModal(${e.id})" title="Edit Bill Entry">
-                              <i class="fa-solid fa-pen-to-square"></i>
-                            </button>
-                            ${parsed ? `
-                              <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:4px 8px;font-size:0.78rem;" onclick="viewReceiptModal(${e.id})" title="View Invoice">
-                                <i class="fa-solid fa-receipt"></i>
-                              </button>
-                            ` : ''}
-                            <button class="btn btn-outline btn-sm" style="padding:4px 8px;font-size:0.78rem;color:var(--neon-red);" onclick="deleteTableEntry(${e.id})" title="Delete Entry">
-                              <i class="fa-solid fa-trash-can"></i>
-                            </button>
-                          </div>
+                          ${(() => {
+                            const user = getUser();
+                            const entryDate = e.created_at ? e.created_at.split(' ')[0] : '';
+                            const isPastDate = entryDate !== new Date().toISOString().split('T')[0];
+                            const canEditOrDelete = user?.role === 'admin' || !isPastDate;
+
+                            return `
+                              <div class="flex gap-2 justify-center" style="align-items:center;">
+                                ${canEditOrDelete ? `
+                                   <button class="btn btn-ghost btn-sm" style="color:var(--neon-gold);padding:4px 8px;font-size:0.78rem;" onclick="openEditTableEntryModal(${e.id})" title="Edit Bill Entry">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                  </button>
+                                ` : ''}
+                                ${parsed ? `
+                                  <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:4px 8px;font-size:0.78rem;" onclick="viewReceiptModal(${e.id})" title="View Invoice">
+                                    <i class="fa-solid fa-receipt"></i>
+                                  </button>
+                                ` : ''}
+                                ${canEditOrDelete ? `
+                                  <button class="btn btn-outline btn-sm" style="padding:4px 8px;font-size:0.78rem;color:var(--neon-red);" onclick="deleteTableEntry(${e.id})" title="Delete Entry">
+                                    <i class="fa-solid fa-trash"></i>
+                                  </button>
+                                ` : `
+                                  <span class="badge badge-ghost" style="font-size:0.72rem;color:var(--text-muted);padding:2px 6px;" title="Past Day Records are Locked for Staff">
+                                    <i class="fa-solid fa-lock" style="margin-right:2px;"></i> Locked
+                                  </span>
+                                `}
+                              </div>
+                            `;
+                          })()}
                         </td>
                       </tr>
                     `;
                   }).join('')}
                 </tbody>
               </table>
+            </div>
+
+            <!-- ── MOBILE RESPONSIVE ACTIVITY LIST ──────────── -->
+            <div class="mobile-activity-list">
+              ${combinedActivities.length === 0 ? `
+                <div class="empty-state" style="padding:30px;"><div class="empty-icon"><i class="fa-solid fa-gamepad"></i></div><p>No activity recorded for this selection.</p></div>
+              ` : combinedActivities.map(act => {
+                if (act._kind === 'wasooli') {
+                  return `
+                    <div class="mobile-activity-item wasooli-item">
+                      <div class="mobile-act-top">
+                        <div style="display:flex;align-items:center;gap:6px;">
+                          ${formatTimeBadge(act.created_at)}
+                          <span class="badge badge-success" style="font-size:0.72rem;padding:2px 6px;">
+                            <i class="fa-solid fa-hand-holding-dollar"></i> Wasooli
+                          </span>
+                        </div>
+                        <strong style="color:var(--neon-green);font-size:1.1rem;">+${formatCurrency(act.amount)}</strong>
+                      </div>
+                      <div class="mobile-act-middle">
+                        <div>
+                          <div style="font-weight:700;color:var(--neon-green);font-size:0.9rem;">
+                            <i class="fa-solid fa-user" style="margin-right:4px;"></i>${act.customer_name}
+                          </div>
+                          <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">
+                            Udhaar Recovery · Remaining Due: <strong style="color:var(--neon-red);">Rs. ${act.customer_remaining_balance || 0}</strong>
+                          </div>
+                          ${act.notes ? `<div style="font-size:0.72rem;color:var(--text-secondary);margin-top:2px;">Note: ${act.notes}</div>` : ''}
+                        </div>
+                        <div>
+                          ${act.payment_method === 'online' ? `
+                            <span class="badge badge-purple" style="font-size:0.72rem;padding:2px 6px;" onclick="${act.payment_proof_image ? `openLightbox('${act.payment_proof_image}')` : ''}">
+                              <i class="fa-solid fa-mobile-screen"></i> Online
+                            </span>` :
+                            '<span class="badge badge-success" style="font-size:0.72rem;padding:2px 6px;"><i class="fa-solid fa-money-bill-wave"></i> Cash</span>'
+                          }
+                        </div>
+                      </div>
+                      <div class="mobile-act-bottom">
+                        <div style="font-size:0.75rem;color:var(--text-muted);">
+                          Staff: <strong style="color:var(--text-primary);">${act.staff_name || '—'}</strong> (${act.staff_shift || 'day'})
+                        </div>
+                        ${act.payment_proof_image ? `
+                          <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:2px 8px;font-size:0.75rem;" onclick="openLightbox('${act.payment_proof_image}')">
+                            <i class="fa-solid fa-image"></i> Receipt Proof
+                          </button>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `;
+                }
+
+                // Table entry mobile card
+                const e = act;
+                let parsed = null;
+                try { if (e.session_items_json) parsed = JSON.parse(e.session_items_json); } catch(err){}
+
+                const tableLines = [];
+                let rowTableTotal = 0;
+                let rowCanteenTotal = 0;
+
+                if (parsed && parsed.tables && parsed.tables.length > 0) {
+                  parsed.tables.forEach(tb => {
+                    const parts = [];
+                    if (tb.single_frames > 0) parts.push(`${tb.single_frames}x Single`);
+                    if (tb.double_frames > 0) parts.push(`${tb.double_frames}x Double`);
+                    if (tb.century_minutes > 0) parts.push(`${tb.century_minutes}m Century`);
+                    const sTotal = tb.single_total !== undefined ? tb.single_total : ((tb.single_frames || 0) * (tb.single_rate || 100));
+                    const dTotal = tb.double_total !== undefined ? tb.double_total : ((tb.double_frames || 0) * (tb.double_rate || 200));
+                    const cTotal = tb.century_total !== undefined ? tb.century_total : ((tb.century_minutes || 0) * (tb.century_rate || 10));
+                    const tSub = sTotal + dTotal + cTotal;
+                    rowTableTotal += tSub;
+                    if (parts.length > 0) tableLines.push(`${tb.table_number}: ${parts.join(', ')}`);
+                  });
+                } else {
+                  if (e.single_frames_count > 0) tableLines.push(`${e.single_frames_count}x Single`);
+                  if (e.double_frames_count > 0) tableLines.push(`${e.double_frames_count}x Double`);
+                  if (e.century_minutes > 0) tableLines.push(`${e.century_minutes}m Century`);
+                  rowTableTotal = e.amount || 0;
+                }
+
+                const canteenLines = [];
+                if (parsed && parsed.canteen_items && parsed.canteen_items.length > 0) {
+                  rowCanteenTotal = parsed.canteen_items.reduce((acc, c) => acc + (c.total || (c.quantity * c.unit_price) || 0), 0);
+                  canteenLines.push(parsed.canteen_items.map(c => `${c.quantity}x ${c.name}`).join(', '));
+                }
+
+                const user = getUser();
+                const entryDate = e.created_at ? e.created_at.split(' ')[0] : '';
+                const isPastDate = entryDate !== new Date().toISOString().split('T')[0];
+                const canEditOrDelete = user?.role === 'admin' || !isPastDate;
+
+                return `
+                  <div class="mobile-activity-item">
+                    <div class="mobile-act-top">
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        ${formatTimeBadge(e.created_at)}
+                        <span class="badge badge-info" style="font-size:0.75rem;font-weight:700;">
+                          ${e.table_number || 'Lounge Tab'}
+                        </span>
+                        ${e.payment_method === 'cash' ? '<span class="badge badge-success" style="font-size:0.7rem;padding:2px 6px;">Cash</span>' :
+                          e.payment_method === 'online' ? '<span class="badge badge-purple" style="font-size:0.7rem;padding:2px 6px;">Online</span>' :
+                          e.payment_method === 'partial' ? '<span class="badge badge-warning" style="font-size:0.7rem;padding:2px 6px;">Partial</span>' :
+                          '<span class="badge badge-danger" style="font-size:0.7rem;padding:2px 6px;">Udhaar</span>'
+                        }
+                      </div>
+                      <strong style="color:var(--neon-gold);font-size:1.15rem;">${formatCurrency(e.amount)}</strong>
+                    </div>
+
+                    <div class="mobile-act-middle">
+                      <div>
+                        <div style="font-weight:700;color:var(--neon-cyan);font-size:0.92rem;">
+                          <i class="fa-solid ${e.table_number ? 'fa-user' : 'fa-mug-hot'}" style="margin-right:4px;"></i>${e.customer_name || 'Walk-in'}
+                        </div>
+                        ${tableLines.length > 0 ? `
+                          <div style="font-size:0.8rem;color:var(--text-primary);margin-top:3px;">
+                            <i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:4px;"></i>${tableLines.join(' | ')}
+                          </div>
+                        ` : ''}
+                        ${canteenLines.length > 0 ? `
+                          <div style="font-size:0.78rem;color:var(--neon-purple);margin-top:2px;">
+                            <i class="fa-solid fa-mug-hot" style="margin-right:4px;"></i>${canteenLines.join(' | ')}
+                          </div>
+                        ` : ''}
+                      </div>
+                    </div>
+
+                    <div class="mobile-act-bottom">
+                      <div style="font-size:0.75rem;color:var(--text-muted);">
+                        By: <strong style="color:var(--text-primary);">${e.staff_name || '—'}</strong> (${e.shift || 'day'})
+                      </div>
+                      <div style="display:flex;gap:6px;align-items:center;">
+                        ${canEditOrDelete ? `
+                          <button class="btn btn-ghost btn-sm" style="color:var(--neon-gold);padding:3px 8px;font-size:0.75rem;" onclick="openEditTableEntryModal(${e.id})" title="Edit Bill">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                          </button>
+                        ` : ''}
+                        ${parsed ? `
+                          <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:3px 8px;font-size:0.75rem;" onclick="viewReceiptModal(${e.id})" title="Invoice">
+                            <i class="fa-solid fa-receipt"></i> Bill
+                          </button>
+                        ` : ''}
+                        ${canEditOrDelete ? `
+                          <button class="btn btn-outline btn-sm" style="color:var(--neon-red);padding:3px 8px;font-size:0.75rem;" onclick="deleteTableEntry(${e.id})" title="Delete">
+                            <i class="fa-solid fa-trash"></i>
+                          </button>
+                        ` : `
+                          <span class="badge badge-ghost" style="font-size:0.68rem;padding:2px 5px;"><i class="fa-solid fa-lock"></i></span>
+                        `}
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
             </div>
           `;
         })()}
@@ -743,14 +951,25 @@ function openNewSessionModalWithCentury(tableId) {
 }
 
 async function openNewSessionModal(defaultTableId = null, autoStartCentury = false) {
-  // Ensure canteen items are loaded
-  if (!currentCanteenItems || currentCanteenItems.length === 0) {
-    try {
-      const itemsRes = await get('/canteen/items');
-      currentCanteenItems = itemsRes?.data || [];
-    } catch(e) {
-      console.warn('Error fetching canteen items:', e);
-    }
+  const user = getUser();
+  const dateInput = document.getElementById('tableFilterDate')?.value;
+  const today = new Date().toISOString().split('T')[0];
+  if (dateInput && dateInput !== today && user?.role !== 'admin') {
+    return toast('Past date is locked for staff. Please switch to Today to record live sessions.', 'warning');
+  }
+
+  // Always fetch fresh active sessions and tables to guarantee 100% accurate occupied status
+  try {
+    const [sessionsRes, tablesRes, itemsRes] = await Promise.all([
+      get('/sessions/active'),
+      get('/tables'),
+      (!currentCanteenItems || currentCanteenItems.length === 0) ? get('/canteen/items') : Promise.resolve(null)
+    ]);
+    if (sessionsRes?.data) activeSessions = sessionsRes.data;
+    if (tablesRes?.data) currentTables = tablesRes.data;
+    if (itemsRes?.data) currentCanteenItems = itemsRes.data;
+  } catch(e) {
+    console.warn('Error refreshing session data:', e);
   }
 
   const occupiedIds = new Set();
@@ -952,6 +1171,12 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
 
 // Track canteen quantities in the modal
 const _nsmCanteen = {}; // { itemId: { qty, price, name } }
+
+window.nsmCanteenAdj = nsmCanteenAdj;
+window.toggleNsmTableCard = toggleNsmTableCard;
+window.applyNsmCardStyle = applyNsmCardStyle;
+window.setNsmMatchType = setNsmMatchType;
+window.submitNewSessionModal = submitNewSessionModal;
 
 function nsmCanteenAdj(itemId, delta, price, name) {
   if (!_nsmCanteen[itemId]) _nsmCanteen[itemId] = { qty: 0, price, name: name || '' };
@@ -1490,8 +1715,13 @@ function get24hTime(isoStr) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-function openEditSessionModal(sessionId) {
-  const session = activeSessions.find(s => s.id === sessionId);
+async function openEditSessionModal(sessionId) {
+  let session = activeSessions.find(s => String(s.id) === String(sessionId) || s.id == sessionId);
+  if (!session) {
+    const res = await get('/sessions/active');
+    if (res?.data) activeSessions = res.data;
+    session = activeSessions.find(s => String(s.id) === String(sessionId) || s.id == sessionId);
+  }
   if (!session) return toast('Session not found', 'error');
 
   // Deep clone session data for local editing
@@ -1923,8 +2153,13 @@ async function submitAddCanteenToSession(sessionId) {
 // ── CHECKOUT ACTIVE SESSION MODAL ──────────────────────────
 async function openCheckoutSessionModal(sessionId) {
   selectedPaymentProofBase64 = null;
-  const session = activeSessions.find(s => s.id === sessionId);
-  if (!session) return toast('Session not found', 'error');
+  let session = activeSessions.find(s => String(s.id) === String(sessionId) || s.id == sessionId);
+  if (!session) {
+    const res = await get('/sessions/active');
+    if (res?.data) activeSessions = res.data;
+    session = activeSessions.find(s => String(s.id) === String(sessionId) || s.id == sessionId);
+  }
+  if (!session) return toast('Live session not found or already checked out', 'error');
 
   const profilesRes = await get('/credit/profiles');
   const creditProfiles = profilesRes?.data || [];
@@ -2830,4 +3065,33 @@ async function deleteTableEntry(id) {
     toast(res?.message || 'Error deleting entry', 'error');
   }
 }
+
+// Window global bindings
+window.openCheckoutSessionModal = openCheckoutSessionModal;
+window.openGroupCheckoutModal = openCheckoutSessionModal;
+window.openEditSessionModal = openEditSessionModal;
+window.deleteTableEntry = deleteTableEntry;
+window.viewReceiptModal = viewReceiptModal;
+window.openInlineSessionWizard = openInlineSessionWizard;
+window.closeInlineWizard = closeInlineWizard;
+window.setWizardMatchType = setWizardMatchType;
+window.toggleWizardLinkTable = toggleWizardLinkTable;
+window.submitInlineSession = submitInlineSession;
+window.addPlayToTableSession = addPlayToTableSession;
+window.toggleTableCenturyStopwatch = toggleTableCenturyStopwatch;
+window.openAddCanteenToSessionModal = openAddCanteenToSessionModal;
+window.submitAddCanteenToSession = submitAddCanteenToSession;
+window.submitCheckoutSession = submitCheckoutSession;
+window.selectCheckoutPm = selectCheckoutPm;
+window.calcCheckoutSplit = calcCheckoutSplit;
+window.handleCheckoutProofSelect = handleCheckoutProofSelect;
+window.updateCheckoutCalculations = updateCheckoutCalculations;
+window.updateCheckoutCalculationsManual = updateCheckoutCalculationsManual;
+window.openEditTableEntryModal = openEditTableEntryModal;
+window.submitEditTableEntry = submitEditTableEntry;
+window.openMasterBillModal = openMasterBillModal;
+window.submitMasterBill = submitMasterBill;
+window.openWasooliModal = openWasooliModal;
+window.submitWasooli = submitWasooli;
+window.handleWasooliProofSelect = handleWasooliProofSelect;
 

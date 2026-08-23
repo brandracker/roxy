@@ -227,7 +227,7 @@ router.get('/sales', authenticate, async (req, res) => {
   }
 });
 
-// PUT /api/canteen/sales/:id — Edit a canteen sale
+// PUT /api/canteen/sales/:id — Edit a canteen sale (Staff limited to today only)
 router.put('/sales/:id', authenticate, async (req, res) => {
   try {
     const { quantity, payment_method, customer_name, payment_proof_image } = req.body;
@@ -235,6 +235,16 @@ router.put('/sales/:id', authenticate, async (req, res) => {
     const saleRes = await db.query('SELECT * FROM canteen_sales WHERE id = ?', [req.params.id]);
     const oldSale = saleRes.results?.[0];
     if (!oldSale) return res.status(404).json({ success: false, message: 'Sale not found' });
+
+    // Restrict staff from modifying past day sales
+    const today = new Date().toISOString().split('T')[0];
+    const saleDate = oldSale.created_at ? oldSale.created_at.split(' ')[0] : '';
+    if (req.user.role !== 'admin' && saleDate !== today) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Staff cannot modify past day sales. Only Admin (Owner) has permission to edit historical sales.'
+      });
+    }
 
     const newQty = quantity !== undefined ? parseInt(quantity) : oldSale.quantity;
     const diff = newQty - oldSale.quantity;
@@ -267,12 +277,22 @@ router.put('/sales/:id', authenticate, async (req, res) => {
   }
 });
 
-// DELETE /api/canteen/sales/:id — Delete a canteen sale and restore stock
+// DELETE /api/canteen/sales/:id — Delete a canteen sale and restore stock (Staff limited to today only)
 router.delete('/sales/:id', authenticate, async (req, res) => {
   try {
     const saleRes = await db.query('SELECT * FROM canteen_sales WHERE id = ?', [req.params.id]);
     const sale = saleRes.results?.[0];
     if (!sale) return res.status(404).json({ success: false, message: 'Sale not found' });
+
+    // Restrict staff from deleting past day sales
+    const today = new Date().toISOString().split('T')[0];
+    const saleDate = sale.created_at ? sale.created_at.split(' ')[0] : '';
+    if (req.user.role !== 'admin' && saleDate !== today) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Staff cannot delete past day sales. Only Admin (Owner) has permission to delete historical sales.'
+      });
+    }
 
     // Restore stock
     await db.query('UPDATE canteen_items SET stock_quantity = stock_quantity + ? WHERE id = ?', [sale.quantity, sale.item_id]);

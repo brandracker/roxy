@@ -5,9 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Roxy Snooker Club — Management System</title>
   <meta name="description" content="Roxy Snooker Club Management & Inventory System — Owner: Bilal Ahmad">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Roxy Snooker">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/img/logo.jpg">
   <!-- FontAwesome 6 Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=35.0">
 </head>
 <body>
 
@@ -54,14 +61,20 @@
 <!-- ════════════════════════════════════════════════════════ -->
 <div class="app-layout hidden" id="appLayout">
 
+  <!-- Mobile Sidebar Backdrop Overlay -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeMobileSidebar()"></div>
+
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header" style="padding:14px 16px;">
-      <div class="sidebar-logo" style="display:flex;align-items:center;gap:10px;">
-        <img src="/assets/roxy_logo.jpg" alt="Roxy Snooker Club" style="width:48px;height:48px;border-radius:10px;object-fit:cover;border:2px solid var(--neon-cyan);box-shadow:0 0 12px rgba(0,229,255,0.35);">
-        <div class="logo-text">
-          <h2 style="font-size:1.1rem;font-weight:800;letter-spacing:0.5px;">Roxy Snooker</h2>
-          <span style="font-size:0.75rem;color:var(--neon-cyan);font-weight:600;">Club Management</span>
+      <div class="sidebar-logo" style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="/assets/roxy_logo.jpg" alt="Roxy Snooker Club" style="width:44px;height:44px;border-radius:10px;object-fit:cover;border:2px solid var(--neon-cyan);box-shadow:0 0 12px rgba(0,229,255,0.35);">
+          <div class="logo-text">
+            <h2 style="font-size:1.1rem;font-weight:800;letter-spacing:0.5px;">Roxy Snooker</h2>
+            <span style="font-size:0.75rem;color:var(--neon-cyan);font-weight:600;">Club Management</span>
+          </div>
         </div>
+        <button class="sidebar-close-btn" onclick="closeMobileSidebar()" aria-label="Close Sidebar"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="shift-indicator" id="sidebarShiftBadge" style="margin-top:10px;">
         <div class="shift-dot"></div>
@@ -112,6 +125,16 @@
       </div>
     </nav>
 
+    <!-- PWA Mobile App Install Button -->
+    <div id="pwaInstallBtn" onclick="installPwaApp()" style="display:flex;align-items:center;gap:8px;padding:9px 12px;margin:8px 14px;background:rgba(0,229,255,0.08);border:1px solid rgba(0,229,255,0.3);border-radius:10px;cursor:pointer;transition:all 0.2s;">
+      <i class="fa-solid fa-mobile-screen-button" style="color:var(--neon-cyan);font-size:1.1rem;"></i>
+      <div style="flex:1;">
+        <div style="font-size:0.82rem;font-weight:800;color:var(--neon-cyan);">Install App</div>
+        <div style="font-size:0.68rem;color:var(--text-muted);">موبائل پر انسٹال کریں</div>
+      </div>
+      <i class="fa-solid fa-download" style="color:var(--neon-cyan);font-size:0.85rem;"></i>
+    </div>
+
     <div class="sidebar-footer">
       <div class="user-chip" id="currentUserChip">
         <div class="user-avatar" id="sidebarUserAvatar"><i class="fa-solid fa-user-tie"></i></div>
@@ -127,11 +150,16 @@
   <main class="main-content">
     <header class="top-header">
       <div class="header-left">
-        <h1 class="page-title" id="pageTitle">Counter POS — ٹیبل و کینٹین کاؤنٹر</h1>
-        <p class="page-subtitle" id="pageSubtitle">1-click frame entry, century calculator & canteen items on a single bill</p>
+        <button class="sidebar-toggle-btn" id="sidebarToggleBtn" onclick="toggleMobileSidebar()" aria-label="Toggle Navigation">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="header-title-wrap">
+          <h1 class="page-title" id="pageTitle">Counter POS — ٹیبل و کینٹین کاؤنٹر</h1>
+          <p class="page-subtitle" id="pageSubtitle">1-click frame entry, century calculator & canteen items on a single bill</p>
+        </div>
       </div>
       <div class="header-right">
-        <div class="flex gap-2 items-center" id="pageActions"></div>
+        <div class="page-actions-wrap" id="pageActions"></div>
       </div>
     </header>
 
@@ -167,16 +195,17 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <!-- Client Scripts -->
-<script src="/js/app.js?v=27.0"></script>
-<script src="/js/auth.js?v=27.0"></script>
-<script src="/js/tables.js?v=27.0"></script>
-<script src="/js/canteen.js?v=27.0"></script>
-<script src="/js/credit.js?v=27.0"></script>
-<script src="/js/reminders.js?v=27.0"></script>
-<script src="/js/inventory.js?v=27.0"></script>
-<script src="/js/reports.js?v=27.0"></script>
-<script src="/js/expenses.js?v=27.0"></script>
-<script src="/js/users.js?v=27.0"></script>
+<script src="/js/sync.js?v=39.0"></script>
+<script src="/js/app.js?v=39.0"></script>
+<script src="/js/auth.js?v=39.0"></script>
+<script src="/js/tables.js?v=39.0"></script>
+<script src="/js/canteen.js?v=39.0"></script>
+<script src="/js/credit.js?v=39.0"></script>
+<script src="/js/reminders.js?v=39.0"></script>
+<script src="/js/inventory.js?v=39.0"></script>
+<script src="/js/reports.js?v=39.0"></script>
+<script src="/js/expenses.js?v=39.0"></script>
+<script src="/js/users.js?v=39.0"></script>
 
 </body>
 </html>

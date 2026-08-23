@@ -1,7 +1,14 @@
 // public/js/credit.js — Udhaar (Credit) & Wasooli (Recovery) Management
 let allCreditProfiles = [];
 let wasooliPaymentProof = null;
+let currentCreditViewMode = 'list'; // 'list' or 'grid'
 window.renderCredit = renderCredit;
+window.setCreditViewMode = setCreditViewMode;
+
+function setCreditViewMode(mode) {
+  currentCreditViewMode = mode;
+  filterCreditCards();
+}
 
 async function renderCredit() {
   const content = document.getElementById('pageContent');
@@ -41,24 +48,34 @@ async function renderCredit() {
         </div>
       </div>
 
-      <!-- Filter toolbar -->
+      <!-- Filter & View Mode Toolbar -->
       <div class="flex justify-between items-center gap-3 mb-4" style="flex-wrap:wrap;">
         <div class="flex gap-2" style="flex:1;min-width:240px;">
           <input type="text" id="creditSearch" placeholder="Search by customer name or phone..." oninput="filterCreditCards()">
         </div>
-        <div class="flex gap-2">
+        <div class="flex items-center gap-2" style="flex-wrap:wrap;">
           <select id="creditStatusFilter" onchange="filterCreditCards()" style="width:auto">
             <option value="">All Status — تمام کھاتے</option>
             <option value="pending">Pending Balance (باقی رقم)</option>
             <option value="overdue">Overdue (تاخیر شدہ)</option>
             <option value="cleared">Cleared (بے باق)</option>
           </select>
+
+          <!-- View Mode Toggle -->
+          <div style="display:flex;align-items:center;background:var(--bg-input);padding:2px;border-radius:8px;border:1px solid var(--border);">
+            <button class="btn btn-sm ${currentCreditViewMode === 'list' ? 'btn-success' : 'btn-ghost'}" onclick="setCreditViewMode('list')" style="padding:4px 12px;font-size:0.8rem;" title="Table / List View">
+              <i class="fa-solid fa-list-ul" style="margin-right:4px;"></i> List View
+            </button>
+            <button class="btn btn-sm ${currentCreditViewMode === 'grid' ? 'btn-success' : 'btn-ghost'}" onclick="setCreditViewMode('grid')" style="padding:4px 12px;font-size:0.8rem;" title="Cards Grid View">
+              <i class="fa-solid fa-table-cells-large" style="margin-right:4px;"></i> Cards View
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- Profiles Grid -->
-      <div class="credit-grid" id="creditCardsContainer">
-        ${renderCreditCards(allCreditProfiles, user)}
+      <!-- Profiles Container (List or Grid) -->
+      <div id="creditCardsContainer">
+        ${renderCreditProfiles(allCreditProfiles, user)}
       </div>
     `;
   } catch (err) {
@@ -66,62 +83,155 @@ async function renderCredit() {
   }
 }
 
-function renderCreditCards(profiles, user) {
+function renderCreditProfiles(profiles, user) {
   if (!profiles.length) {
-    return `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon"><i class="fa-solid fa-book-bookmark"></i></div><p>No credit customer profiles found.</p></div>`;
+    return `<div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-book-bookmark"></i></div><p>No credit customer profiles found.</p></div>`;
   }
 
-  return profiles.map(p => {
-    const isOverdue = p.status === 'overdue';
-    const isCleared = p.remaining_balance <= 0;
-
+  if (currentCreditViewMode === 'list') {
     return `
-      <div class="credit-card ${isOverdue ? 'overdue' : (isCleared ? 'cleared' : '')}">
-        <div class="flex justify-between items-center">
-          <div>
-            <h3 style="font-size:1.15rem;font-weight:800">${p.full_name}</h3>
-            <a href="tel:${p.phone}" class="customer-phone-link"><i class="fa-solid fa-phone" style="margin-right:4px;"></i> ${p.phone}</a>
-          </div>
-          <div>
-            ${isOverdue ? '<span class="badge badge-danger"><i class="fa-solid fa-triangle-exclamation"></i> Overdue</span>' :
-              isCleared ? '<span class="badge badge-success"><i class="fa-solid fa-check"></i> Cleared</span>' :
-              '<span class="badge badge-warning">Pending</span>'}
-          </div>
-        </div>
+      <div class="card" style="padding:0;overflow:hidden;border:1px solid var(--border);">
+        <div class="card-body table-responsive" style="padding:0">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="min-width:180px;">Customer / Khata — کھاتے دار</th>
+                <th>Status — حیثیت</th>
+                <th>Remaining Due — بقایا رقم</th>
+                <th>Total Udhaar — کل ادھار</th>
+                <th>Total Wasooli — وصول شدہ</th>
+                <th>Due Date — واپسی تاریخ</th>
+                <th style="text-align:center;min-width:240px;">Quick Actions — ایکشن</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${profiles.map(p => {
+                const isOverdue = p.status === 'overdue';
+                const isCleared = p.remaining_balance <= 0;
 
-        <div class="credit-balance-display">
-          ${formatCurrency(p.remaining_balance)}
-        </div>
-        <div style="font-size:0.78rem;color:var(--text-muted);display:flex;justify-content:space-between;">
-          <span>Total: ${formatCurrency(p.total_udhaar)}</span>
-          <span>Paid: ${formatCurrency(p.total_wasooli)}</span>
-        </div>
-
-        <div style="margin-top:10px;padding:8px;background:#141414;border-radius:8px;font-size:0.8rem;border:1px solid var(--border);">
-          <div style="color:var(--text-secondary)">
-            Due Date: <strong style="color:${isOverdue ? 'var(--neon-red)' : 'var(--neon-cyan)'}">${p.due_date ? formatDate(p.due_date) : 'Not specified'}</strong>
-          </div>
-          ${p.notes ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Notes: ${p.notes}</div>` : ''}
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="flex gap-2 mt-4">
-          <button class="btn btn-success btn-sm" style="flex:1" onclick="openWasooliModal(${p.id}, '${p.full_name}', ${p.remaining_balance})">
-            <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Wasooli (وصولی)
-          </button>
-          <button class="btn btn-outline btn-sm" onclick="openAddUdhaarModal(${p.id}, '${p.full_name}')">
-            <i class="fa-solid fa-plus" style="margin-right:4px;"></i> Udhaar
-          </button>
-          <button class="btn btn-ghost btn-sm" onclick="viewCustomerHistory(${p.id})">
-            <i class="fa-solid fa-file-lines" style="margin-right:4px;"></i> Ledger
-          </button>
-          ${user?.role === 'admin' ? `
-            <button class="btn btn-ghost btn-sm" style="color:var(--neon-red)" onclick="deleteCreditProfile(${p.id})"><i class="fa-solid fa-trash-can"></i></button>
-          ` : ''}
+                return `
+                  <tr style="${isOverdue ? 'background:rgba(255,59,92,0.06);' : (isCleared ? 'background:rgba(0,255,136,0.03);' : '')}">
+                    <td>
+                      <div style="font-size:1.05rem;font-weight:800;color:var(--text-primary);">
+                        <i class="fa-solid fa-user" style="color:var(--neon-cyan);margin-right:6px;font-size:0.9rem;"></i>${p.full_name}
+                      </div>
+                      <div style="margin-top:2px;">
+                        <a href="tel:${p.phone}" class="customer-phone-link" style="font-size:0.8rem;color:var(--neon-cyan);">
+                          <i class="fa-solid fa-phone" style="margin-right:3px;"></i>${p.phone}
+                        </a>
+                      </div>
+                      ${p.notes ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;"><i class="fa-solid fa-note-sticky" style="margin-right:3px;"></i>${p.notes}</div>` : ''}
+                    </td>
+                    <td>
+                      ${isOverdue ? '<span class="badge badge-danger"><i class="fa-solid fa-triangle-exclamation"></i> Overdue</span>' :
+                        isCleared ? '<span class="badge badge-success"><i class="fa-solid fa-check"></i> Cleared</span>' :
+                        '<span class="badge badge-warning"><i class="fa-solid fa-clock"></i> Pending</span>'}
+                    </td>
+                    <td>
+                      ${isCleared ? `
+                        <span class="badge badge-success" style="font-size:0.85rem;font-weight:700;"><i class="fa-solid fa-check"></i> Rs. 0 (Cleared)</span>
+                      ` : `
+                        <strong style="font-size:1.2rem;color:${isOverdue ? 'var(--neon-red)' : 'var(--neon-gold)'};">
+                          ${formatCurrency(p.remaining_balance)}
+                        </strong>
+                      `}
+                    </td>
+                    <td>
+                      <span style="font-size:0.92rem;color:var(--text-secondary);font-weight:600;">${formatCurrency(p.total_udhaar)}</span>
+                    </td>
+                    <td>
+                      <span style="font-size:0.92rem;color:var(--neon-green);font-weight:700;">+${formatCurrency(p.total_wasooli)}</span>
+                    </td>
+                    <td>
+                      <div style="font-size:0.85rem;font-weight:600;color:${isOverdue ? 'var(--neon-red)' : 'var(--neon-cyan)'};">
+                        <i class="fa-regular fa-calendar" style="margin-right:4px;"></i>${p.due_date ? formatDate(p.due_date) : 'Not specified'}
+                      </div>
+                      ${isOverdue ? '<div style="font-size:0.72rem;color:var(--neon-red);font-weight:700;">Payment Past Due!</div>' : ''}
+                    </td>
+                    <td style="text-align:center;">
+                      <div class="flex gap-2 justify-center" style="flex-wrap:wrap;">
+                        <button class="btn btn-success btn-sm" style="font-weight:700;padding:5px 10px;" onclick="openWasooliModal(${p.id}, '${p.full_name}', ${p.remaining_balance})" title="Receive Cash/Online Wasooli">
+                          <i class="fa-solid fa-hand-holding-dollar" style="margin-right:3px;"></i> Wasooli (وصولی)
+                        </button>
+                        <button class="btn btn-outline btn-sm" style="padding:5px 10px;" onclick="openAddUdhaarModal(${p.id}, '${p.full_name}')" title="Add Manual Udhaar">
+                          <i class="fa-solid fa-plus" style="margin-right:3px;"></i> +Udhaar
+                        </button>
+                        <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:5px 8px;" onclick="viewCustomerHistory(${p.id})" title="View Complete Ledger">
+                          <i class="fa-solid fa-file-lines" style="margin-right:3px;"></i> Ledger
+                        </button>
+                        ${user?.role === 'admin' ? `
+                          <button class="btn btn-ghost btn-sm" style="color:var(--neon-red);padding:5px 8px;" onclick="deleteCreditProfile(${p.id})" title="Delete Profile">
+                            <i class="fa-solid fa-trash-can"></i>
+                          </button>
+                        ` : ''}
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
         </div>
       </div>
     `;
-  }).join('');
+  }
+
+  // Grid Cards View
+  return `
+    <div class="credit-grid">
+      ${profiles.map(p => {
+        const isOverdue = p.status === 'overdue';
+        const isCleared = p.remaining_balance <= 0;
+
+        return `
+          <div class="credit-card ${isOverdue ? 'overdue' : (isCleared ? 'cleared' : '')}">
+            <div class="flex justify-between items-center">
+              <div>
+                <h3 style="font-size:1.15rem;font-weight:800">${p.full_name}</h3>
+                <a href="tel:${p.phone}" class="customer-phone-link"><i class="fa-solid fa-phone" style="margin-right:4px;"></i> ${p.phone}</a>
+              </div>
+              <div>
+                ${isOverdue ? '<span class="badge badge-danger"><i class="fa-solid fa-triangle-exclamation"></i> Overdue</span>' :
+                  isCleared ? '<span class="badge badge-success"><i class="fa-solid fa-check"></i> Cleared</span>' :
+                  '<span class="badge badge-warning">Pending</span>'}
+              </div>
+            </div>
+
+            <div class="credit-balance-display">
+              ${formatCurrency(p.remaining_balance)}
+            </div>
+            <div style="font-size:0.78rem;color:var(--text-muted);display:flex;justify-content:space-between;">
+              <span>Total: ${formatCurrency(p.total_udhaar)}</span>
+              <span>Paid: ${formatCurrency(p.total_wasooli)}</span>
+            </div>
+
+            <div style="margin-top:10px;padding:8px;background:#141414;border-radius:8px;font-size:0.8rem;border:1px solid var(--border);">
+              <div style="color:var(--text-secondary)">
+                Due Date: <strong style="color:${isOverdue ? 'var(--neon-red)' : 'var(--neon-cyan)'}">${p.due_date ? formatDate(p.due_date) : 'Not specified'}</strong>
+              </div>
+              ${p.notes ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Notes: ${p.notes}</div>` : ''}
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-2 mt-4" style="flex-wrap:wrap;">
+              <button class="btn btn-success btn-sm" style="flex:1;min-width:120px;" onclick="openWasooliModal(${p.id}, '${p.full_name}', ${p.remaining_balance})">
+                <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Wasooli (وصولی)
+              </button>
+              <button class="btn btn-outline btn-sm" onclick="openAddUdhaarModal(${p.id}, '${p.full_name}')">
+                <i class="fa-solid fa-plus" style="margin-right:4px;"></i> Udhaar
+              </button>
+              <button class="btn btn-ghost btn-sm" onclick="viewCustomerHistory(${p.id})">
+                <i class="fa-solid fa-file-lines" style="margin-right:4px;"></i> Ledger
+              </button>
+              ${user?.role === 'admin' ? `
+                <button class="btn btn-ghost btn-sm" style="color:var(--neon-red)" onclick="deleteCreditProfile(${p.id})"><i class="fa-solid fa-trash-can"></i></button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
 }
 
 function filterCreditCards() {
@@ -136,7 +246,7 @@ function filterCreditCards() {
   });
 
   const container = document.getElementById('creditCardsContainer');
-  if (container) container.innerHTML = renderCreditCards(filtered, user);
+  if (container) container.innerHTML = renderCreditProfiles(filtered, user);
 }
 
 function updateWasooliBalanceDisplay(profId) {
@@ -394,46 +504,95 @@ async function viewCustomerHistory(profileId) {
   const p = res.data.profile;
   const txs = res.data.transactions || [];
 
-  openModal(`<i class="fa-solid fa-file-lines" style="color:var(--neon-cyan);margin-right:6px;"></i> Customer Ledger — ${p.full_name}`, `
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#141414;border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;margin-bottom:16px;">
+  openModal(`<i class="fa-solid fa-file-lines" style="color:var(--neon-cyan);margin-right:6px;"></i> Customer Ledger (کھاتہ تفصیلات) — ${p.full_name}`, `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px;background:#141414;border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;margin-bottom:16px;">
       <div>
-        <div class="text-muted text-sm">Total Credit</div>
-        <div style="font-weight:800;color:var(--text-primary);font-size:1.1rem">${formatCurrency(p.total_udhaar)}</div>
+        <div class="text-muted text-sm">Total Udhaar Taken (کل ادھار)</div>
+        <div style="font-weight:800;color:var(--text-primary);font-size:1.15rem;margin-top:2px;">${formatCurrency(p.total_udhaar)}</div>
       </div>
       <div>
-        <div class="text-muted text-sm">Total Paid</div>
-        <div style="font-weight:800;color:var(--neon-green);font-size:1.1rem">${formatCurrency(p.total_wasooli)}</div>
+        <div class="text-muted text-sm">Total Paid (کل وصول شدہ)</div>
+        <div style="font-weight:800;color:var(--neon-green);font-size:1.15rem;margin-top:2px;">+${formatCurrency(p.total_wasooli)}</div>
       </div>
       <div>
-        <div class="text-muted text-sm">Balance</div>
-        <div style="font-weight:800;color:var(--neon-red);font-size:1.1rem">${formatCurrency(p.remaining_balance)}</div>
+        <div class="text-muted text-sm">Remaining Due (خالص بقایا)</div>
+        <div style="font-weight:800;color:${p.remaining_balance > 0 ? 'var(--neon-red)' : 'var(--neon-green)'};font-size:1.25rem;margin-top:2px;">
+          ${formatCurrency(p.remaining_balance)}
+        </div>
+      </div>
+      <div>
+        <div class="text-muted text-sm">Customer Phone</div>
+        <div style="font-weight:700;color:var(--neon-cyan);font-size:0.95rem;margin-top:2px;">${p.phone}</div>
       </div>
     </div>
 
-    <h4 style="font-size:0.9rem;font-weight:700;margin-bottom:10px;color:var(--neon-cyan)">Transaction Timeline:</h4>
-    <div style="max-height:300px;overflow-y:auto;">
-      ${txs.length === 0 ? '<p class="text-muted text-sm">No transactions yet.</p>' : `
-        <table class="data-table">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h4 style="font-size:0.95rem;font-weight:800;color:var(--neon-cyan);display:flex;align-items:center;gap:6px;">
+        <i class="fa-solid fa-clock-rotate-left"></i> Complete Transaction & Purchase Timeline:
+      </h4>
+      <span class="badge badge-info" style="font-size:0.75rem;">${txs.length} Recorded Entries</span>
+    </div>
+
+    <div style="max-height:400px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">
+      ${txs.length === 0 ? '<div style="padding:24px;text-align:center;color:var(--text-muted);">No credit transactions recorded yet.</div>' : `
+        <table class="data-table" style="margin:0;">
           <thead>
-            <tr><th>Date</th><th>Type</th><th>Amount</th><th>Method / Proof</th><th>Staff</th></tr>
+            <tr>
+              <th style="min-width:130px;">Date & Time</th>
+              <th>Type</th>
+              <th style="min-width:240px;">Purchased Items / Bill Breakdown — تفصیلات و سامان</th>
+              <th>Amount</th>
+              <th>Method / Proof</th>
+              <th>Staff / Cashier</th>
+            </tr>
           </thead>
           <tbody>
-            ${txs.map(t => `
-              <tr>
-                <td><span style="color:var(--text-muted);font-size:0.78rem">${formatDate(t.created_at)}</span></td>
-                <td>
-                  ${t.type === 'udhaar' ? '<span class="badge badge-danger"><i class="fa-solid fa-plus"></i> Udhaar</span>' : '<span class="badge badge-success"><i class="fa-solid fa-hand-holding-dollar"></i> Wasooli</span>'}
-                </td>
-                <td><strong>${formatCurrency(t.amount)}</strong></td>
-                <td>
-                  ${t.payment_method === 'online' ? `
-                    <span class="badge badge-purple" style="cursor:pointer;" onclick="${t.payment_proof_image ? `openLightbox('${t.payment_proof_image}')` : 'toast(\'No screenshot\',\'info\')'}">
-                      <i class="fa-solid fa-mobile-screen"></i> Online ${t.payment_proof_image ? '<i class="fa-solid fa-image"></i>' : ''}
-                    </span>` : (t.type === 'wasooli' ? '<span class="badge badge-success">Cash</span>' : 'Credit')}
-                </td>
-                <td><span style="font-size:0.78rem;color:var(--text-secondary)">${t.staff_name || '—'}</span></td>
-              </tr>
-            `).join('')}
+            ${txs.map(t => {
+              const isUdhaar = t.type === 'udhaar';
+              return `
+                <tr style="${isUdhaar ? 'background:rgba(255,59,92,0.03);' : 'background:rgba(0,255,136,0.03);'}">
+                  <td>
+                    <div style="font-weight:700;font-size:0.84rem;color:var(--text-primary);">
+                      <i class="fa-regular fa-calendar" style="color:var(--neon-cyan);margin-right:4px;"></i>${formatDate(t.created_at)}
+                    </div>
+                    <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">
+                      <i class="fa-regular fa-clock" style="margin-right:3px;"></i>${t.created_at ? (typeof formatTime12h === 'function' ? formatTime12h(t.created_at) : t.created_at.split(' ')[1] || '') : ''}
+                    </div>
+                  </td>
+                  <td>
+                    ${isUdhaar 
+                      ? '<span class="badge badge-danger" style="font-weight:800;"><i class="fa-solid fa-arrow-trend-up"></i> +Udhaar</span>' 
+                      : '<span class="badge badge-success" style="font-weight:800;"><i class="fa-solid fa-hand-holding-dollar"></i> ✓ Wasooli</span>'}
+                  </td>
+                  <td>
+                    <div style="font-size:0.84rem;color:var(--text-primary);line-height:1.4;">
+                      ${t.notes ? `
+                        <div style="background:#181818;padding:6px 10px;border-radius:6px;border:1px solid #282828;color:var(--text-primary);">
+                          ${t.notes}
+                        </div>
+                      ` : `<span style="color:var(--text-muted);font-size:0.8rem;">Direct manual entry</span>`}
+                    </div>
+                    ${t.source ? `<span class="badge badge-ghost" style="font-size:0.68rem;margin-top:4px;display:inline-block;">Source: ${t.source}</span>` : ''}
+                  </td>
+                  <td>
+                    <strong style="font-size:1.15rem;color:${isUdhaar ? 'var(--neon-red)' : 'var(--neon-green)'};">
+                      ${isUdhaar ? '+' : '-'}${formatCurrency(t.amount)}
+                    </strong>
+                  </td>
+                  <td>
+                    ${t.payment_method === 'online' ? `
+                      <span class="badge badge-purple" style="cursor:pointer;" onclick="${t.payment_proof_image ? `openLightbox('${t.payment_proof_image}')` : 'toast(\'No screenshot attached\',\'info\')'}">
+                        <i class="fa-solid fa-mobile-screen"></i> Online ${t.payment_proof_image ? '<i class="fa-solid fa-image" style="margin-left:2px;"></i>' : ''}
+                      </span>
+                    ` : (t.type === 'wasooli' ? '<span class="badge badge-success"><i class="fa-solid fa-money-bill-wave"></i> Cash</span>' : '<span class="badge badge-ghost">Credit Log</span>')}
+                  </td>
+                  <td>
+                    <div style="font-size:0.82rem;font-weight:700;color:var(--text-primary);">${t.staff_name || 'Staff'}</div>
+                    ${t.staff_shift ? `<span class="badge ${t.staff_shift === 'night' ? 'badge-purple' : 'badge-info'}" style="font-size:0.65rem;">${t.staff_shift} shift</span>` : ''}
+                  </td>
+                </tr>
+              `;
+            }).join('')}
           </tbody>
         </table>
       `}

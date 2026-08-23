@@ -11,7 +11,8 @@ function authenticate(req, res, next) {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const secret = process.env.JWT_SECRET || 'roxy_snooker_club_jwt_secret_2026_safe_key';
+    const decoded = jwt.verify(token, secret);
     req.user = decoded; // { id, username, role, full_name }
     next();
   } catch (err) {

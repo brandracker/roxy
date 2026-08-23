@@ -59,7 +59,8 @@ router.post('/login', async (req, res) => {
       current_shift: currentShift
     };
 
-    const token = jwt.sign(tokenPayload, process.env.JWT_SECRET, { expiresIn: '24h' });
+    const jwtSecret = process.env.JWT_SECRET || 'roxy_snooker_club_jwt_secret_2026_safe_key';
+    const token = jwt.sign(tokenPayload, jwtSecret, { expiresIn: '24h' });
 
     // Log in audit_log
     await db.query(

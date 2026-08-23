@@ -57,6 +57,9 @@ function setReportTab(tabName) {
   document.querySelectorAll('.report-tab-content').forEach(section => {
     section.style.display = section.id === `rep-tab-${tabName}` ? '' : 'none';
   });
+  if (tabName === 'audit') {
+    loadAuditLog();
+  }
 }
 
 function changeReportDate(dateVal) {
@@ -96,11 +99,57 @@ function getEntryCategories(entry) {
   return cats;
 }
 
+function computeEntryBreakdown(e) {
+  let tablePlayTotal = 0;
+  let canteenTotal = 0;
+  let parsed = null;
+  try { if (e.session_items_json) parsed = JSON.parse(e.session_items_json); } catch(err){}
+
+  if (parsed && parsed.tables && parsed.tables.length > 0) {
+    parsed.tables.forEach(tb => {
+      const sTotal = tb.single_total !== undefined ? tb.single_total : ((tb.single_frames || 0) * (tb.single_rate || 100));
+      const dTotal = tb.double_total !== undefined ? tb.double_total : ((tb.double_frames || 0) * (tb.double_rate || 200));
+      const cTotal = tb.century_total !== undefined ? tb.century_total : ((tb.century_minutes || 0) * (tb.century_rate || 10));
+      tablePlayTotal += (sTotal + dTotal + cTotal);
+    });
+    if (parsed.canteen_items && parsed.canteen_items.length > 0) {
+      canteenTotal = parsed.canteen_items.reduce((acc, c) => acc + (c.total || (c.quantity * c.unit_price) || 0), 0);
+    }
+  } else {
+    tablePlayTotal = e.amount || 0;
+  }
+  return { tablePlayTotal, canteenTotal, grandTotal: e.amount || (tablePlayTotal + canteenTotal) };
+}
+
+function getTablePureRevenue(entries, tableName) {
+  let total = 0;
+  entries.forEach(e => {
+    let parsed = null;
+    try { if (e.session_items_json) parsed = JSON.parse(e.session_items_json); } catch(err){}
+    if (parsed && parsed.tables && parsed.tables.length > 0) {
+      parsed.tables.forEach(tb => {
+        if (!tableName || (tb.table_number && tb.table_number.toLowerCase().includes(tableName.toLowerCase()))) {
+          const sTotal = tb.single_total !== undefined ? tb.single_total : ((tb.single_frames || 0) * (tb.single_rate || 100));
+          const dTotal = tb.double_total !== undefined ? tb.double_total : ((tb.double_frames || 0) * (tb.double_rate || 200));
+          const cTotal = tb.century_total !== undefined ? tb.century_total : ((tb.century_minutes || 0) * (tb.century_rate || 10));
+          total += (sTotal + dTotal + cTotal);
+        }
+      });
+    } else if (!tableName || (e.table_number && e.table_number.toLowerCase().includes(tableName.toLowerCase()))) {
+      total += (e.amount || 0);
+    }
+  });
+  return total;
+}
+
 // Helper to render a table entry row
 function renderTableEntryRow(e) {
   let parsed = null;
   try { if (e.session_items_json) parsed = JSON.parse(e.session_items_json); } catch(err){}
-  const summaryLines = [];
+  
+  const tableLines = [];
+  let rowTableTotal = 0;
+  let rowCanteenTotal = 0;
 
   if (parsed && parsed.tables && parsed.tables.length > 0) {
     parsed.tables.forEach(tb => {
@@ -113,21 +162,39 @@ function renderTableEntryRow(e) {
           : (tb.century_start_time && tb.century_end_time ? ` (${formatTime12h(tb.century_start_time)} to ${formatTime12h(tb.century_end_time)})` : '');
         parts.push(`<i class="fa-solid fa-stopwatch" style="margin-right:2px;"></i> ${tb.century_minutes}m Century${timeSpan}`);
       }
-      if (parts.length > 0) summaryLines.push(`${tb.table_number}: ${parts.join(', ')}`);
+      const sTotal = tb.single_total !== undefined ? tb.single_total : ((tb.single_frames || 0) * (tb.single_rate || 100));
+      const dTotal = tb.double_total !== undefined ? tb.double_total : ((tb.double_frames || 0) * (tb.double_rate || 200));
+      const cTotal = tb.century_total !== undefined ? tb.century_total : ((tb.century_minutes || 0) * (tb.century_rate || 10));
+      const tSub = sTotal + dTotal + cTotal;
+      rowTableTotal += tSub;
+
+      if (parts.length > 0) {
+        tableLines.push(`${tb.table_number}: ${parts.join(', ')} (Rs.${tSub})`);
+      } else {
+        tableLines.push(`${tb.table_number}: 0 Plays (Rs.0)`);
+      }
     });
   } else {
-    if (e.single_frames_count > 0) summaryLines.push(`${e.single_frames_count}x Single`);
-    if (e.double_frames_count > 0) summaryLines.push(`${e.double_frames_count}x Double`);
+    if (e.single_frames_count > 0) tableLines.push(`${e.single_frames_count}x Single`);
+    if (e.double_frames_count > 0) tableLines.push(`${e.double_frames_count}x Double`);
     if (e.century_minutes > 0) {
       const timeSpan = (e.century_start_time && e.century_end_time)
         ? ` (${formatTime12h(e.century_start_time)} to ${formatTime12h(e.century_end_time)})`
         : '';
-      summaryLines.push(`<i class="fa-solid fa-stopwatch" style="margin-right:2px;"></i> ${e.century_minutes}m Century${timeSpan}`);
+      tableLines.push(`<i class="fa-solid fa-stopwatch" style="margin-right:2px;"></i> ${e.century_minutes}m Century${timeSpan}`);
     }
+    rowTableTotal = e.amount || 0;
   }
 
+  const canteenLines = [];
   if (parsed && parsed.canteen_items && parsed.canteen_items.length > 0) {
-    summaryLines.push(`<i class="fa-solid fa-mug-hot"></i> ${parsed.canteen_items.map(c => `${c.quantity}x ${c.name}`).join(', ')}`);
+    rowCanteenTotal = parsed.canteen_items.reduce((acc, c) => acc + (c.total || (c.quantity * c.unit_price) || 0), 0);
+    const canteenStr = parsed.canteen_items.map(c => `${c.quantity}x ${c.name}`).join(', ');
+    canteenLines.push(`<i class="fa-solid fa-mug-hot"></i> Canteen: ${canteenStr} (Rs.${rowCanteenTotal})`);
+  }
+
+  if (parsed && parsed.discount_amount > 0) {
+    canteenLines.push(`Discount: -Rs.${parsed.discount_amount}`);
   }
 
   return `
@@ -140,8 +207,10 @@ function renderTableEntryRow(e) {
         </div>
       </td>
       <td>
-        <div style="font-size:0.85rem;">
-          ${summaryLines.length > 0 ? summaryLines.join(' | ') : (e.entry_type || 'Session')}
+        <div style="font-size:0.85rem;line-height:1.4;">
+          ${tableLines.length > 0 ? `<div><i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:4px;"></i>${tableLines.join(' | ')}</div>` : ''}
+          ${canteenLines.length > 0 ? `<div style="color:var(--neon-purple);margin-top:2px;">${canteenLines.join(' | ')}</div>` : ''}
+          ${tableLines.length === 0 && canteenLines.length === 0 ? (e.entry_type || 'Session') : ''}
         </div>
       </td>
       <td>
@@ -156,7 +225,13 @@ function renderTableEntryRow(e) {
           `<span class="badge badge-danger"><i class="fa-solid fa-book-bookmark" style="margin-right:3px;"></i> Udhaar (${e.credit_customer_name || 'Customer'})</span>`
         }
       </td>
-      <td><strong style="color:var(--neon-gold);font-size:1rem;">${formatCurrency(e.amount)}</strong></td>
+      <td>
+        <strong style="color:var(--neon-gold);font-size:1.02rem;">${formatCurrency(e.amount)}</strong>
+        <div style="margin-top:3px;display:flex;gap:4px;flex-wrap:wrap;">
+          <span class="badge ${rowTableTotal > 0 ? 'badge-info' : 'badge-ghost'}" style="font-size:0.68rem;padding:1px 5px;">Table: Rs.${rowTableTotal}</span>
+          ${rowCanteenTotal > 0 ? `<span class="badge badge-purple" style="font-size:0.68rem;padding:1px 5px;">Canteen: Rs.${rowCanteenTotal}</span>` : ''}
+        </div>
+      </td>
       <td>
         <div style="font-size:0.8rem;color:var(--text-primary);">${e.staff_name || '—'}</div>
         <span class="badge ${e.shift === 'night' ? 'badge-purple' : 'badge-info'}" style="font-size:0.68rem;padding:1px 6px;">
@@ -276,20 +351,20 @@ async function renderAdminAnalytics(dateStr) {
         <div class="stat-card gold">
           <div class="stat-icon"><i class="fa-solid fa-crown"></i></div>
           <div class="stat-value">${formatCurrency(todaySummary.gross_revenue)}</div>
-          <div class="stat-label">Daily Gross Revenue — کل آمدن</div>
-          <div class="stat-sub">Tables (Rs.${parseFloat(todaySummary.table_revenue || 0).toLocaleString()}) + Canteen (Rs.${parseFloat(todaySummary.canteen_revenue || 0).toLocaleString()}) + Wasooli (Rs.${parseFloat(todaySummary.wasooli_revenue || todaySummary.wasooli_collected || 0).toLocaleString()})</div>
+          <div class="stat-label">Daily Gross Revenue — کل وصولی</div>
+          <div class="stat-sub">Tables (${formatCurrency(todaySummary.table_revenue || 0)}) + Canteen (${formatCurrency(todaySummary.canteen_revenue || 0)}) + Wasooli (+${formatCurrency(todaySummary.wasooli_revenue || 0)})</div>
         </div>
         <div class="stat-card cyan">
           <div class="stat-icon"><i class="fa-solid fa-gamepad"></i></div>
           <div class="stat-value">${formatCurrency(todaySummary.table_revenue)}</div>
-          <div class="stat-label">Tables Revenue — ٹیبل آمدن</div>
-          <div class="stat-sub">${detailedTables.length} total table sessions & frames</div>
+          <div class="stat-label">Tables Net Revenue — ٹیبل خالص آمدن</div>
+          <div class="stat-sub">Billed: ${formatCurrency(todaySummary.table_revenue_billed || todaySummary.table_revenue)} | Udhaar: -${formatCurrency(todaySummary.table_udhaar || 0)}</div>
         </div>
         <div class="stat-card purple">
           <div class="stat-icon"><i class="fa-solid fa-mug-hot"></i></div>
           <div class="stat-value">${formatCurrency(todaySummary.canteen_revenue)}</div>
-          <div class="stat-label">Canteen Revenue — کینٹین آمدن</div>
-          <div class="stat-sub">${canteenPerf.reduce((a, c) => a + (c.total_sold || 0), 0)} items sold today</div>
+          <div class="stat-label">Canteen Net Revenue — کینٹین خالص آمدن</div>
+          <div class="stat-sub">Billed: ${formatCurrency(todaySummary.canteen_revenue_billed || todaySummary.canteen_revenue)} | Udhaar: -${formatCurrency(todaySummary.canteen_udhaar || 0)}</div>
         </div>
         <div class="stat-card green">
           <div class="stat-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
@@ -337,6 +412,9 @@ async function renderAdminAnalytics(dateStr) {
         <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'pnl' ? 'active' : ''}" data-tab="pnl" onclick="setReportTab('pnl')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
           <i class="fa-solid fa-chart-line" style="margin-right:4px;"></i> Monthly P&L
         </button>
+        <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'audit' ? 'active' : ''}" data-tab="audit" onclick="setReportTab('audit')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
+          <i class="fa-solid fa-shield-halved" style="margin-right:4px;color:var(--neon-gold);"></i> Staff Activity & Audit Log
+        </button>
       </div>
 
       <!-- ── TAB 1: EXECUTIVE SUMMARY & SHIFTS ──────────────────── -->
@@ -370,7 +448,14 @@ async function renderAdminAnalytics(dateStr) {
                     <td><span style="font-weight:700;color:var(--neon-green)">${t.double_frames}</span></td>
                     <td><span style="font-weight:700;color:var(--neon-gold)">${t.century_count}</span></td>
                     <td><span style="color:var(--text-secondary)">${t.century_minutes} mins</span></td>
-                    <td><strong style="color:var(--neon-gold);font-size:1.05rem;">${formatCurrency(t.total_revenue)}</strong></td>
+                    <td>
+                      ${(t.total_revenue || 0) > 0 ? `
+                        <strong style="color:var(--neon-gold);font-size:1.05rem;">${formatCurrency(t.total_revenue)}</strong>
+                      ` : `
+                        <span style="color:var(--text-muted);font-weight:700;">Rs. 0</span>
+                        <span class="badge badge-ghost" style="font-size:0.65rem;margin-left:4px;">0 Plays</span>
+                      `}
+                    </td>
                   </tr>
                 `).join('')}
                 <tr style="background:#141414;">
@@ -474,7 +559,7 @@ async function renderAdminAnalytics(dateStr) {
                 <span class="badge badge-ghost">${table1Entries.length} Sessions</span>
               </div>
               <div style="font-size:0.9rem;">
-                Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(table1Entries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+                Game Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(getTablePureRevenue(table1Entries, 'table 1'))}</strong>
               </div>
             </div>
             <div class="card-body" style="padding:0">
@@ -506,7 +591,7 @@ async function renderAdminAnalytics(dateStr) {
                 <span class="badge badge-ghost">${table2Entries.length} Sessions</span>
               </div>
               <div style="font-size:0.9rem;">
-                Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(table2Entries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+                Game Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(getTablePureRevenue(table2Entries, 'table 2'))}</strong>
               </div>
             </div>
             <div class="card-body" style="padding:0">
@@ -538,7 +623,7 @@ async function renderAdminAnalytics(dateStr) {
                 <span class="badge badge-ghost">${table3Entries.length} Sessions</span>
               </div>
               <div style="font-size:0.9rem;">
-                Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(table3Entries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+                Game Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(getTablePureRevenue(table3Entries, 'table 3'))}</strong>
               </div>
             </div>
             <div class="card-body" style="padding:0">
@@ -570,7 +655,7 @@ async function renderAdminAnalytics(dateStr) {
                 <span class="badge badge-ghost">${table4Entries.length} Sessions</span>
               </div>
               <div style="font-size:0.9rem;">
-                Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(table4Entries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+                Game Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(getTablePureRevenue(table4Entries, 'table 4'))}</strong>
               </div>
             </div>
             <div class="card-body" style="padding:0">
@@ -602,7 +687,7 @@ async function renderAdminAnalytics(dateStr) {
                 <span class="badge badge-ghost">${loungeEntries.length} Tabs</span>
               </div>
               <div style="font-size:0.9rem;">
-                Total: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(loungeEntries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+                Canteen Total: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(loungeEntries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
               </div>
             </div>
             <div class="card-body" style="padding:0">
@@ -896,9 +981,93 @@ async function renderAdminAnalytics(dateStr) {
           </div>
         </div>
       </div>
+
+      <!-- ── TAB 7: STAFF ACTIVITY & AUDIT LOG ──────────────────── -->
+      <div class="report-tab-content" id="rep-tab-audit" style="${currentReportTab === 'audit' ? '' : 'display:none;'}">
+        <div class="card mb-6">
+          <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div class="card-title">
+              <span><i class="fa-solid fa-shield-halved" style="color:var(--neon-gold);margin-right:6px;"></i> Staff Activity & Audit Trail — عملہ کی سرگرمیاں و تبدیلیاں</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="loadAuditLog()" style="color:var(--neon-cyan);padding:4px 10px;">
+              <i class="fa-solid fa-rotate-right" style="margin-right:4px;"></i> Refresh Log
+            </button>
+          </div>
+          <div class="card-body" style="padding:0">
+            <div id="auditLogTableContainer">
+              <div class="text-center" style="padding:40px;"><div class="spinner" style="margin:auto;"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
     `;
+
+    if (currentReportTab === 'audit') {
+      loadAuditLog();
+    }
   } catch (err) {
     content.innerHTML = `<p class="text-muted">Error loading analytics: ${err.message}</p>`;
+  }
+}
+
+async function loadAuditLog() {
+  const container = document.getElementById('auditLogTableContainer');
+  if (!container) return;
+  try {
+    const res = await get('/reports/audit-log');
+    const logs = res?.data || [];
+    if (logs.length === 0) {
+      container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-muted);"><i class="fa-solid fa-clipboard-check" style="font-size:2rem;margin-bottom:8px;display:block;opacity:0.4;"></i>No security activity logs recorded yet.</div>';
+      return;
+    }
+    container.innerHTML = `
+      <table class="data-table" style="margin:0;">
+        <thead>
+          <tr>
+            <th style="min-width:140px;">Timestamp</th>
+            <th>Staff / User</th>
+            <th>Action Type</th>
+            <th style="min-width:280px;">Activity Details (کیا تبدیلی کی گئی)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${logs.map(l => {
+            const isDelete = l.action.includes('DELETE');
+            const isEdit = l.action.includes('EDIT');
+            return `
+              <tr style="${isDelete ? 'background:rgba(255,59,92,0.04);' : (isEdit ? 'background:rgba(255,215,0,0.03);' : '')}">
+                <td>
+                  <div style="font-weight:700;font-size:0.84rem;color:var(--text-primary);">
+                    <i class="fa-regular fa-calendar" style="color:var(--neon-cyan);margin-right:4px;"></i>${formatDate(l.created_at)}
+                  </div>
+                  <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">
+                    <i class="fa-regular fa-clock" style="margin-right:3px;"></i>${l.created_at ? (typeof formatTime12h === 'function' ? formatTime12h(l.created_at) : l.created_at.split(' ')[1] || '') : ''}
+                  </div>
+                </td>
+                <td>
+                  <div style="font-weight:700;font-size:0.88rem;color:var(--text-primary);">${l.user_name || 'System'}</div>
+                  <span class="badge ${l.user_shift === 'night' ? 'badge-purple' : 'badge-info'}" style="font-size:0.65rem;">
+                    ${l.user_role === 'admin' ? 'Owner / Admin' : `${l.user_shift || 'day'} shift`}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge ${isDelete ? 'badge-danger' : (isEdit ? 'badge-warning' : 'badge-success')}" style="font-weight:800;">
+                    ${isDelete ? '<i class="fa-solid fa-trash-can"></i> ' : (isEdit ? '<i class="fa-solid fa-pen"></i> ' : '<i class="fa-solid fa-circle-check"></i> ')}${l.action}
+                  </span>
+                </td>
+                <td>
+                  <div style="font-size:0.85rem;color:var(--text-primary);line-height:1.4;background:#141414;padding:8px 12px;border-radius:6px;border:1px solid #242424;">
+                    ${l.details || '—'}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch(err) {
+    container.innerHTML = `<div style="padding:20px;color:var(--neon-red);">Failed to load audit logs: ${err.message}</div>`;
   }
 }
 
