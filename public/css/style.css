@@ -7,8 +7,15 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap');
 
-/* ── Light Mode Design System (Default) ──────────────── */
+/* ── Light Mode Design System (Clean Minimal 3-Color Palette) ──────────────── */
 :root {
+  /* 1. Primary Brand Accent (Emerald Green) */
+  --primary:        #059669;
+  --primary-hover:  #047857;
+  --primary-subtle: rgba(5, 150, 105, 0.12);
+  --primary-border: rgba(5, 150, 105, 0.3);
+
+  /* 2. Neutral Canvas & Surface System (Slate Gray) */
   --bg-primary:     #f8fafc;
   --bg-secondary:   #ffffff;
   --bg-card:        #ffffff;
@@ -20,18 +27,23 @@
   
   --border:         #e2e8f0;
   --border-light:   #cbd5e1;
-  --border-active:  #0284c7;
-
-  --neon-cyan:      #0284c7;
-  --neon-green:     #16a34a;
-  --neon-gold:      #d97706;
-  --neon-red:       #e11d48;
-  --neon-orange:    #ea580c;
-  --neon-purple:    #7c3aed;
+  --border-active:  #059669;
 
   --text-primary:   #0f172a;
   --text-secondary: #475569;
   --text-muted:     #64748b;
+
+  /* 3. Secondary Functional Accents (Only for Timers & Alerts) */
+  --accent-gold:    #d97706; /* For Century Timer / Warning */
+  --accent-red:     #dc2626; /* For Overdue / Danger */
+
+  /* Unified Aliases for Visual Harmony */
+  --neon-cyan:      var(--primary);
+  --neon-green:     var(--primary);
+  --neon-purple:    var(--primary);
+  --neon-orange:    var(--accent-gold);
+  --neon-gold:      var(--accent-gold);
+  --neon-red:       var(--accent-red);
 
   --sidebar-width:  275px;
   --header-height:  72px;
@@ -42,13 +54,20 @@
   
   --shadow:         0 2px 10px rgba(15, 23, 42, 0.05);
   --shadow-lg:      0 10px 30px rgba(15, 23, 42, 0.08);
-  --shadow-glow:    0 0 15px rgba(2, 132, 199, 0.12);
+  --shadow-glow:    0 0 15px rgba(5, 150, 105, 0.12);
   --shadow-gold:    0 0 15px rgba(217, 119, 6, 0.12);
-  --shadow-green:   0 0 15px rgba(22, 163, 74, 0.12);
+  --shadow-green:   0 0 15px rgba(5, 150, 105, 0.12);
 }
 
-/* ── Dark Mode Design System (Eye-Friendly Slate & Soft Accents) ────────────────────────── */
+/* ── Dark Mode Design System (Eye-Friendly 3-Color Slate Palette) ────────────────────────── */
 [data-theme="dark"] {
+  /* 1. Primary Brand Accent (Soothing Mint Emerald) */
+  --primary:        #10b981;
+  --primary-hover:  #059669;
+  --primary-subtle: rgba(16, 185, 129, 0.12);
+  --primary-border: rgba(16, 185, 129, 0.3);
+
+  /* 2. Neutral Canvas & Surface System (Slate Gray) */
   --bg-primary:     #0f172a;
   --bg-secondary:   #1e293b;
   --bg-card:        #1e293b;
@@ -60,24 +79,29 @@
   
   --border:         #334155;
   --border-light:   #475569;
-  --border-active:  #38bdf8;
-
-  --neon-cyan:      #38bdf8;
-  --neon-green:     #34d399;
-  --neon-gold:      #fbbf24;
-  --neon-red:       #f87171;
-  --neon-orange:    #fb923c;
-  --neon-purple:    #c084fc;
+  --border-active:  #10b981;
 
   --text-primary:   #f8fafc;
   --text-secondary: #94a3b8;
   --text-muted:     #64748b;
+
+  /* 3. Secondary Functional Accents (Only for Timers & Alerts) */
+  --accent-gold:    #fbbf24; /* For Century Timer / Warning */
+  --accent-red:     #f87171; /* For Overdue / Danger */
+
+  /* Unified Aliases for Visual Harmony */
+  --neon-cyan:      var(--primary);
+  --neon-green:     var(--primary);
+  --neon-purple:    var(--primary);
+  --neon-orange:    var(--accent-gold);
+  --neon-gold:      var(--accent-gold);
+  --neon-red:       var(--accent-red);
   
   --shadow:         0 4px 20px rgba(0, 0, 0, 0.35);
   --shadow-lg:      0 12px 35px rgba(0, 0, 0, 0.5);
-  --shadow-glow:    0 0 15px rgba(56, 189, 248, 0.15);
+  --shadow-glow:    0 0 15px rgba(16, 185, 129, 0.15);
   --shadow-gold:    0 0 15px rgba(251, 191, 36, 0.15);
-  --shadow-green:   0 0 15px rgba(52, 211, 153, 0.15);
+  --shadow-green:   0 0 15px rgba(16, 185, 129, 0.15);
 }
 
 /* ── Global Reset ───────────────────────────────────── */
@@ -655,14 +679,11 @@ img { max-width: 100%; height: auto; display: block; }
   box-shadow: var(--shadow);
 }
 .table-counter-card:hover {
-  border-color: var(--neon-cyan);
+  border-color: var(--primary);
 }
-.table-counter-card.premium {
-  border-color: rgba(2, 132, 199, 0.4);
-  background: var(--bg-card);
-}
+.table-counter-card.premium,
 .table-counter-card.standard {
-  border-color: rgba(22, 163, 74, 0.4);
+  border-color: var(--border);
   background: var(--bg-card);
 }
 .table-badge-tier {
@@ -676,15 +697,11 @@ img { max-width: 100%; height: auto; display: block; }
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
-.premium .table-badge-tier {
-  background: rgba(2, 132, 199, 0.1);
-  color: var(--neon-cyan);
-  border: 1px solid rgba(2, 132, 199, 0.3);
-}
+.premium .table-badge-tier,
 .standard .table-badge-tier {
-  background: rgba(22, 163, 74, 0.1);
-  color: var(--neon-green);
-  border: 1px solid rgba(22, 163, 74, 0.3);
+  background: var(--primary-subtle);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
 }
 
 .table-head-info h3 {
@@ -700,7 +717,7 @@ img { max-width: 100%; height: auto; display: block; }
   line-height: 1.4;
 }
 .table-rates-pill span {
-  color: var(--neon-gold);
+  color: var(--primary);
   font-weight: 700;
 }
 
@@ -749,25 +766,22 @@ img { max-width: 100%; height: auto; display: block; }
   transition: all 0.2s;
   min-height: 42px;
 }
-.btn-entry:hover {
-  background: var(--bg-card-hover);
-  border-color: var(--neon-cyan);
-}
-.btn-entry .price-tag {
-  color: var(--neon-cyan);
-  font-weight: 800;
-}
+.btn-entry:hover,
 .btn-entry.double:hover {
   background: var(--bg-card-hover);
-  border-color: var(--neon-green);
+  border-color: var(--primary);
 }
-.btn-entry.double .price-tag { color: var(--neon-green); }
+.btn-entry .price-tag,
+.btn-entry.double .price-tag {
+  color: var(--primary);
+  font-weight: 800;
+}
 
 .btn-entry.century:hover {
   background: var(--bg-card-hover);
-  border-color: var(--neon-gold);
+  border-color: var(--accent-gold);
 }
-.btn-entry.century .price-tag { color: var(--neon-gold); }
+.btn-entry.century .price-tag { color: var(--accent-gold); }
 
 /* ── Canteen POS Grid ───────────────────────────────── */
 .canteen-grid {
@@ -937,26 +951,45 @@ img { max-width: 100%; height: auto; display: block; }
 .btn:active {
   transform: scale(0.97);
 }
-.btn-primary {
-  background: var(--neon-cyan);
-  color: #ffffff;
-  font-weight: 800;
+/* ── Buttons (Solid Tactile Response) ────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  border: none;
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  min-height: 38px;
 }
-.btn-primary:hover { opacity: 0.9; }
+.btn:active {
+  transform: scale(0.97);
+}
+.btn-primary,
 .btn-success {
-  background: var(--neon-green);
+  background: var(--primary);
   color: #ffffff;
   font-weight: 800;
 }
-.btn-success:hover { opacity: 0.9; }
-.btn-gold {
-  background: var(--neon-gold);
+.btn-primary:hover,
+.btn-success:hover {
+  background: var(--primary-hover);
+}
+.btn-gold,
+.btn-warning {
+  background: var(--accent-gold);
   color: #ffffff;
   font-weight: 800;
 }
-.btn-gold:hover { opacity: 0.9; }
+.btn-gold:hover,
+.btn-warning:hover { opacity: 0.9; }
 .btn-danger {
-  background: var(--neon-red);
+  background: var(--accent-red);
   color: #ffffff;
   font-weight: 800;
 }
@@ -964,11 +997,11 @@ img { max-width: 100%; height: auto; display: block; }
 .btn-outline {
   background: var(--bg-card);
   border: 1px solid var(--border);
-  color: var(--text-secondary);
+  color: var(--text-primary);
 }
 .btn-outline:hover {
-  border-color: var(--neon-cyan);
-  color: var(--neon-cyan);
+  border-color: var(--primary);
+  color: var(--primary);
   background: var(--bg-card-hover);
 }
 .btn-ghost {
@@ -997,11 +1030,28 @@ img { max-width: 100%; height: auto; display: block; }
   letter-spacing: 0.3px;
   white-space: nowrap;
 }
-.badge-success { background: rgba(22, 163, 74, 0.12); color: var(--neon-green); border: 1px solid rgba(22, 163, 74, 0.3); }
-.badge-danger  { background: rgba(225, 29, 72, 0.12); color: var(--neon-red); border: 1px solid rgba(225, 29, 72, 0.3); }
-.badge-warning { background: rgba(217, 119, 6, 0.12); color: var(--neon-gold); border: 1px solid rgba(217, 119, 6, 0.3); }
-.badge-info    { background: rgba(2, 132, 199, 0.12); color: var(--neon-cyan); border: 1px solid rgba(2, 132, 199, 0.3); }
-.badge-purple  { background: rgba(124, 58, 237, 0.12); color: var(--neon-purple); border: 1px solid rgba(124, 58, 237, 0.3); }
+.badge-success,
+.badge-info,
+.badge-purple {
+  background: var(--primary-subtle);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+}
+.badge-warning {
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--accent-gold);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+.badge-danger {
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--accent-red);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+.badge-ghost {
+  background: var(--bg-input);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
 
 /* ── Forms & Inputs ─────────────────────────────────── */
 .form-group { margin-bottom: 16px; }

@@ -297,17 +297,17 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                   <!-- Row top: Name + table badges + timer + total -->
                   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
                     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                      <div style="font-weight:900;font-size:1.12rem;color:var(--neon-cyan);letter-spacing:0.3px;">
-                        ${s.match_type === 'vs' ? '<i class="fa-solid fa-crosshairs" style="color:var(--neon-gold);margin-right:6px;"></i>' : (s.match_type === 'canteen_only' ? '<i class="fa-solid fa-mug-hot" style="color:var(--neon-green);margin-right:6px;"></i>' : (s.is_multi_table ? '<i class="fa-solid fa-users" style="color:var(--neon-cyan);margin-right:6px;"></i>' : '<i class="fa-solid fa-user" style="color:var(--neon-cyan);margin-right:6px;"></i>'))} ${s.customer_name}
+                      <div style="font-weight:900;font-size:1.12rem;color:var(--text-primary);letter-spacing:0.3px;">
+                        ${s.match_type === 'vs' ? '<i class="fa-solid fa-crosshairs" style="color:var(--accent-gold);margin-right:6px;"></i>' : (s.match_type === 'canteen_only' ? '<i class="fa-solid fa-mug-hot" style="color:var(--primary);margin-right:6px;"></i>' : (s.is_multi_table ? '<i class="fa-solid fa-users" style="color:var(--primary);margin-right:6px;"></i>' : '<i class="fa-solid fa-user" style="color:var(--primary);margin-right:6px;"></i>'))} ${s.customer_name}
                       </div>
-                      <span style="font-size:0.78rem;font-weight:700;background:var(--bg-input);border:1px solid var(--border);color:${s.table_ids && s.table_ids.length > 0 ? 'var(--neon-cyan)' : 'var(--neon-green)'};padding:3px 10px;border-radius:20px;">
+                      <span style="font-size:0.78rem;font-weight:700;background:var(--bg-input);border:1px solid var(--border);color:var(--primary);padding:3px 10px;border-radius:20px;">
                         <i class="fa-solid fa-location-dot" style="margin-right:4px;"></i> ${tableLabels}
                       </span>
                       ${anycentury ? `<span class="badge badge-warning" style="animation:pulse 1.2s infinite;font-size:0.72rem;"><i class="fa-solid fa-stopwatch"></i> CENTURY RUNNING</span>` : ''}
                     </div>
                     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-                      <span style="font-size:0.88rem;color:var(--text-secondary);font-weight:800;background:var(--bg-input);padding:4px 10px;border-radius:6px;border:1px solid var(--border);"><i class="fa-solid fa-clock" style="margin-right:4px;color:var(--neon-cyan);"></i> ${elapsedMins}m</span>
-                      <strong style="color:var(--neon-gold);font-size:1.35rem;font-weight:900;">Rs. ${s.grand_total || 0}</strong>
+                      <span style="font-size:0.88rem;color:var(--text-secondary);font-weight:800;background:var(--bg-input);padding:4px 10px;border-radius:6px;border:1px solid var(--border);"><i class="fa-solid fa-clock" style="margin-right:4px;color:var(--primary);"></i> ${elapsedMins}m</span>
+                      <strong style="color:var(--primary);font-size:1.35rem;font-weight:900;">Rs. ${s.grand_total || 0}</strong>
                     </div>
                   </div>
 
@@ -453,15 +453,15 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
           return `
             <!-- Tables Entries Summary Bar -->
             ${combinedActivities.length > 0 ? `
-              <div style="padding:12px 16px;background:var(--bg-input);border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:0.85rem;">
-                <span>Total Bills: <strong style="color:var(--neon-cyan);">${combinedActivities.length}</strong></span>
-                <span><i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:3px;"></i> Table Plays: <strong style="color:var(--neon-cyan);font-size:1.02rem;">${formatCurrency(tablePlaysTotal)}</strong></span>
-                <span><i class="fa-solid fa-mug-hot" style="color:var(--neon-purple);margin-right:3px;"></i> Canteen: <strong style="color:var(--neon-purple);font-size:1.02rem;">${formatCurrency(canteenItemsTotal)}</strong></span>
-                <span><i class="fa-solid fa-receipt" style="color:var(--neon-gold);margin-right:3px;"></i> Total Billed: <strong style="color:var(--neon-gold);font-size:1.05rem;">${formatCurrency(combinedBillsTotal)}</strong></span>
-                <span><i class="fa-solid fa-hand-holding-dollar" style="color:var(--neon-green);margin-right:3px;"></i> Wasooli: <strong style="color:var(--neon-green);font-size:1.05rem;">+${formatCurrency(wasooliTotal)}</strong></span>
-                <span><i class="fa-solid fa-money-bill-wave" style="color:var(--neon-green);margin-right:3px;"></i> Cash: <strong style="color:var(--neon-green);">${formatCurrency(totalCashCollected)}</strong></span>
-                <span><i class="fa-solid fa-mobile-screen" style="color:var(--neon-purple);margin-right:3px;"></i> Online: <strong style="color:var(--neon-purple);">${formatCurrency(totalOnlineCollected)}</strong></span>
-                <span><i class="fa-solid fa-book-bookmark" style="color:var(--neon-red);margin-right:3px;"></i> Udhaar: <strong style="color:var(--neon-red);">${formatCurrency(totalUdhaarIssued)}</strong></span>
+              <div style="padding:12px 16px;background:var(--bg-input);border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:16px;align-items:center;font-size:0.85rem;">
+                <span>Total Bills: <strong style="color:var(--text-primary);">${combinedActivities.length}</strong></span>
+                <span><i class="fa-solid fa-gamepad" style="color:var(--primary);margin-right:3px;"></i> Table Plays: <strong style="color:var(--text-primary);">${formatCurrency(tablePlaysTotal)}</strong></span>
+                <span><i class="fa-solid fa-mug-hot" style="color:var(--primary);margin-right:3px;"></i> Canteen: <strong style="color:var(--text-primary);">${formatCurrency(canteenItemsTotal)}</strong></span>
+                <span><i class="fa-solid fa-receipt" style="color:var(--primary);margin-right:3px;"></i> Total Billed: <strong style="color:var(--primary);font-size:1.05rem;">${formatCurrency(combinedBillsTotal)}</strong></span>
+                <span><i class="fa-solid fa-hand-holding-dollar" style="color:var(--primary);margin-right:3px;"></i> Wasooli: <strong style="color:var(--primary);font-size:1.05rem;">+${formatCurrency(wasooliTotal)}</strong></span>
+                <span><i class="fa-solid fa-money-bill-wave" style="color:var(--primary);margin-right:3px;"></i> Cash: <strong style="color:var(--text-primary);">${formatCurrency(totalCashCollected)}</strong></span>
+                <span><i class="fa-solid fa-mobile-screen" style="color:var(--primary);margin-right:3px;"></i> Online: <strong style="color:var(--text-primary);">${formatCurrency(totalOnlineCollected)}</strong></span>
+                <span><i class="fa-solid fa-book-bookmark" style="color:var(--accent-red);margin-right:3px;"></i> Udhaar: <strong style="color:var(--accent-red);">${formatCurrency(totalUdhaarIssued)}</strong></span>
               </div>
             ` : ''}
 

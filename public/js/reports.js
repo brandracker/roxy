@@ -290,11 +290,11 @@ async function renderAdminAnalytics(dateStr) {
           
           <!-- Title & Date Status -->
           <div>
-            <h2 style="font-size:1.35rem;font-weight:900;color:var(--neon-gold);margin:0;display:flex;align-items:center;gap:8px;">
-              <span><i class="fa-solid fa-chart-line" style="margin-right:6px;"></i> Detailed Daily & Financial Report</span>
+            <h2 style="font-size:1.35rem;font-weight:900;color:var(--text-primary);margin:0;display:flex;align-items:center;gap:8px;">
+              <span><i class="fa-solid fa-chart-line" style="color:var(--primary);margin-right:6px;"></i> Detailed Daily & Financial Report</span>
             </h2>
             <div style="font-size:0.85rem;color:var(--text-muted);margin-top:3px;">
-              Report Date: <strong style="color:var(--neon-cyan);font-weight:800;">${formatDate(dateStr)}</strong> · Roxy Snooker Club
+              Report Date: <strong style="color:var(--primary);font-weight:800;">${formatDate(dateStr)}</strong> · Roxy Snooker Club
             </div>
           </div>
 
@@ -479,7 +479,7 @@ async function renderAdminAnalytics(dateStr) {
               <!-- Day Shift (Zahid) -->
               <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
                 <div class="flex justify-between items-center mb-2">
-                  <h3 style="font-size:1.1rem;font-weight:800;color:var(--neon-cyan);"><i class="fa-solid fa-sun" style="margin-right:4px;"></i> Day Shift</h3>
+                  <h3 style="font-size:1.1rem;font-weight:800;color:var(--text-primary);"><i class="fa-solid fa-sun" style="color:var(--accent-gold);margin-right:6px;"></i> Day Shift</h3>
                   <span class="badge badge-info">${shiftCompare.day?.staff || 'Zahid Anees'}</span>
                 </div>
                 <div class="text-sm text-muted mb-4">8:00 AM → 8:00 PM (12 Hours)</div>
@@ -499,11 +499,11 @@ async function renderAdminAnalytics(dateStr) {
                   </div>
                   <div class="flex justify-between">
                     <span class="text-secondary">Wasooli Recovered:</span>
-                    <strong style="color:var(--neon-green)">+${formatCurrency(shiftCompare.day?.wasooli || 0)}</strong>
+                    <strong style="color:var(--primary)">+${formatCurrency(shiftCompare.day?.wasooli || 0)}</strong>
                   </div>
                   <div class="flex justify-between" style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px;">
-                    <strong style="color:var(--neon-cyan)">Total Collection:</strong>
-                    <strong style="color:var(--neon-gold);font-size:1.15rem;">${formatCurrency(shiftCompare.day?.total)}</strong>
+                    <strong style="color:var(--text-primary)">Total Collection:</strong>
+                    <strong style="color:var(--primary);font-size:1.15rem;">${formatCurrency(shiftCompare.day?.total)}</strong>
                   </div>
                 </div>
               </div>
@@ -511,8 +511,8 @@ async function renderAdminAnalytics(dateStr) {
               <!-- Night Shift (Hussnain) -->
               <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
                 <div class="flex justify-between items-center mb-2">
-                  <h3 style="font-size:1.1rem;font-weight:800;color:var(--neon-purple);"><i class="fa-solid fa-moon" style="margin-right:4px;"></i> Night Shift</h3>
-                  <span class="badge badge-purple">${shiftCompare.night?.staff || 'Hussnain Baloch'}</span>
+                  <h3 style="font-size:1.1rem;font-weight:800;color:var(--text-primary);"><i class="fa-solid fa-moon" style="color:var(--primary);margin-right:6px;"></i> Night Shift</h3>
+                  <span class="badge badge-info">${shiftCompare.night?.staff || 'Hussnain Baloch'}</span>
                 </div>
                 <div class="text-sm text-muted mb-4">8:00 PM → 4:00 AM (8 Hours)</div>
 
@@ -531,11 +531,11 @@ async function renderAdminAnalytics(dateStr) {
                   </div>
                   <div class="flex justify-between">
                     <span class="text-secondary">Wasooli Recovered:</span>
-                    <strong style="color:var(--neon-green)">+${formatCurrency(shiftCompare.night?.wasooli || 0)}</strong>
+                    <strong style="color:var(--primary)">+${formatCurrency(shiftCompare.night?.wasooli || 0)}</strong>
                   </div>
                   <div class="flex justify-between" style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px;">
-                    <strong style="color:var(--neon-purple)">Total Collection:</strong>
-                    <strong style="color:var(--neon-gold);font-size:1.15rem;">${formatCurrency(shiftCompare.night?.total)}</strong>
+                    <strong style="color:var(--text-primary)">Total Collection:</strong>
+                    <strong style="color:var(--primary);font-size:1.15rem;">${formatCurrency(shiftCompare.night?.total)}</strong>
                   </div>
                 </div>
               </div>
