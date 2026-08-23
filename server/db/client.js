@@ -14,27 +14,30 @@ if (process.env.VERCEL) {
   dbFilePath = tmpPath;
 }
 
-const CF_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
-const CF_API_TOKEN  = process.env.CLOUDFLARE_API_TOKEN;
-const CF_DB_ID      = process.env.CLOUDFLARE_DATABASE_ID;
+function getAccountId() {
+  return (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim().replace(/^["']|["']$/g, '');
+}
+
+function getApiToken() {
+  return (process.env.CLOUDFLARE_API_TOKEN || '').trim().replace(/^["']|["']$/g, '');
+}
+
+function getDatabaseId() {
+  return (process.env.CLOUDFLARE_DATABASE_ID || '').trim().replace(/^["']|["']$/g, '');
+}
 
 function isCloudflareEnabled() {
   if (process.env.USE_LOCAL_DB === 'true') return false;
-  return Boolean(
-    CF_ACCOUNT_ID && CF_API_TOKEN && CF_DB_ID &&
-    !CF_ACCOUNT_ID.includes('your_cloudflare') &&
-    !CF_API_TOKEN.includes('your_cloudflare') &&
-    !CF_DB_ID.includes('your_cloudflare')
-  );
+  return Boolean(getAccountId() && getApiToken() && getDatabaseId());
 }
 
 function getBaseUrl() {
-  return `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/d1/database/${CF_DB_ID}`;
+  return `https://api.cloudflare.com/client/v4/accounts/${getAccountId()}/d1/database/${getDatabaseId()}`;
 }
 
 function getHeaders() {
   return {
-    'Authorization': `Bearer ${CF_API_TOKEN}`,
+    'Authorization': `Bearer ${getApiToken()}`,
     'Content-Type': 'application/json',
   };
 }
