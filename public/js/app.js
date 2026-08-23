@@ -1,6 +1,41 @@
 // public/js/app.js — Core Client Utilities for Roxy Snooker Club
 const API = '/api';
 
+// ── Theme Manager (Light Mode Default with 1-Click Toggle) ────────
+function getTheme() {
+  return localStorage.getItem('roxy_theme') || 'light';
+}
+
+function setTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('roxy_theme', theme);
+  updateThemeToggleUI(theme);
+}
+
+function toggleTheme() {
+  const current = getTheme();
+  const next = current === 'dark' ? 'light' : 'dark';
+  setTheme(next);
+  toast(`Switched to ${next === 'light' ? '☀️ Light Mode' : '🌙 Dark Mode'}`, 'info');
+}
+
+function updateThemeToggleUI(theme) {
+  const icon = document.getElementById('themeToggleIcon');
+  const text = document.getElementById('themeToggleText');
+  if (icon) icon.className = theme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+  if (text) text.textContent = theme === 'dark' ? 'Light Mode' : 'Dark Mode';
+}
+
+function initTheme() {
+  const saved = getTheme();
+  setTheme(saved);
+}
+
+initTheme();
+window.getTheme = getTheme;
+window.setTheme = setTheme;
+window.toggleTheme = toggleTheme;
+
 // ── Auth Token & State ─────────────────────────────────────
 function getToken()      { return localStorage.getItem('roxy_token'); }
 function setToken(token) { localStorage.setItem('roxy_token', token); }
