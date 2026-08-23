@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/assets/roxy_logo.jpg">
   <!-- FontAwesome 6 Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=44.0">
+  <link rel="stylesheet" href="/css/style.css?v=45.0">
 </head>
 <body>
 
@@ -29,23 +29,16 @@
       <p style="font-size:0.85rem;color:var(--text-muted);margin-top:2px;">Management & Point of Sale System</p>
     </div>
 
-    <!-- Quick Staff Switcher -->
-    <div class="quick-login-pills" style="margin-bottom:16px;">
-      <div class="quick-pill" onclick="quickFill('admin', 'admin123')"><i class="fa-solid fa-crown" style="color:var(--neon-gold);margin-right:4px;"></i> Owner (Bilal)</div>
-      <div class="quick-pill" onclick="quickFill('zahid', 'zahid123')"><i class="fa-solid fa-sun" style="color:var(--neon-gold);margin-right:4px;"></i> Zahid (Day)</div>
-      <div class="quick-pill" onclick="quickFill('hussnain', 'hussnain123')"><i class="fa-solid fa-moon" style="color:var(--neon-cyan);margin-right:4px;"></i> Hussnain (Night)</div>
-    </div>
-
     <form id="loginForm">
       <div class="form-group">
-        <label for="username"><i class="fa-solid fa-user" style="margin-right:4px;color:var(--neon-cyan);"></i> Username</label>
-        <input type="text" id="username" placeholder="Enter username (e.g. admin, zahid, hussnain)" autocomplete="username" required>
+        <label for="username"><i class="fa-solid fa-user" style="margin-right:4px;color:var(--primary);"></i> Username</label>
+        <input type="text" id="username" placeholder="Enter your username" autocomplete="username" required>
       </div>
       <div class="form-group">
-        <label for="password"><i class="fa-solid fa-key" style="margin-right:4px;color:var(--neon-gold);"></i> Password</label>
-        <input type="password" id="password" placeholder="Enter password" autocomplete="current-password" required>
+        <label for="password"><i class="fa-solid fa-key" style="margin-right:4px;color:var(--accent-gold);"></i> Password</label>
+        <input type="password" id="password" placeholder="Enter your password" autocomplete="current-password" required>
       </div>
-      <div id="loginError" class="hidden" style="color:var(--neon-red);font-size:0.85rem;margin-bottom:14px;padding:10px;background:rgba(248,113,113,0.1);border-radius:8px;border:1px solid rgba(248,113,113,0.25);">
+      <div id="loginError" class="hidden" style="color:var(--accent-red);font-size:0.85rem;margin-bottom:14px;padding:10px;background:rgba(239,68,68,0.1);border-radius:8px;border:1px solid rgba(239,68,68,0.25);">
       </div>
       <button type="submit" class="btn btn-primary btn-full btn-lg" id="loginBtn" style="font-weight:800;">
         <span id="loginBtnText"><i class="fa-solid fa-right-to-bracket" style="margin-right:6px;"></i> Sign In</span>
@@ -197,17 +190,17 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <!-- Client Scripts -->
-<script src="/js/sync.js?v=44.0"></script>
-<script src="/js/app.js?v=44.0"></script>
-<script src="/js/auth.js?v=44.0"></script>
-<script src="/js/tables.js?v=44.0"></script>
-<script src="/js/canteen.js?v=44.0"></script>
-<script src="/js/credit.js?v=44.0"></script>
-<script src="/js/reminders.js?v=44.0"></script>
-<script src="/js/inventory.js?v=44.0"></script>
-<script src="/js/reports.js?v=44.0"></script>
-<script src="/js/expenses.js?v=44.0"></script>
-<script src="/js/users.js?v=44.0"></script>
+<script src="/js/sync.js?v=45.0"></script>
+<script src="/js/app.js?v=45.0"></script>
+<script src="/js/auth.js?v=45.0"></script>
+<script src="/js/tables.js?v=45.0"></script>
+<script src="/js/canteen.js?v=45.0"></script>
+<script src="/js/credit.js?v=45.0"></script>
+<script src="/js/reminders.js?v=45.0"></script>
+<script src="/js/inventory.js?v=45.0"></script>
+<script src="/js/reports.js?v=45.0"></script>
+<script src="/js/expenses.js?v=45.0"></script>
+<script src="/js/users.js?v=45.0"></script>
 
 </body>
 </html>

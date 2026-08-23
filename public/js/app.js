@@ -336,12 +336,6 @@ async function updateRemindersBadge() {
   } catch (e) {}
 }
 
-// ── Quick Fill Helper for Login ───────────────────────────
-function quickFill(user, pass) {
-  document.getElementById('username').value = user;
-  document.getElementById('password').value = pass;
-}
-
 // ── Quick New Customer Helper (Inside Checkout / Canteen Modals) ───────
 window.toggleQuickCustomerForm = function(targetSelectId = 'chkCreditProfileId') {
   const box = document.getElementById('quickCustomerBox') || document.getElementById('canteenQuickCustomerBox');

@@ -29,13 +29,13 @@ async function seed() {
   console.log('1. All tables verified in D1.');
 
   // 2. Seed Users
-  const pAdmin = await bcrypt.hash('admin123', 10);
-  const pZahid = await bcrypt.hash('zahid123', 10);
-  const pHussnain = await bcrypt.hash('hussnain123', 10);
+  const pAdmin = await bcrypt.hash('Ahad4599@', 10);
+  const pZahid = await bcrypt.hash('ZahidRoxy4599', 10);
+  const pBaloch = await bcrypt.hash('BalochRoxy4599@', 10);
 
-  await db.query('INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (1, \'admin\', ?, \'Bilal Ahmad (Owner)\', \'admin\', \'all\', 0, 1)', [pAdmin]);
-  await db.query('INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (2, \'zahid\', ?, \'Zahid Anees\', \'staff\', \'day\', 25000, 1)', [pZahid]);
-  await db.query('INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (3, \'hussnain\', ?, \'Hussnain Baloch\', \'staff\', \'night\', 9000, 1)', [pHussnain]);
+  await db.query('INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (1, \'BilalAhmad4599@\', ?, \'Bilal Ahmad (Owner)\', \'admin\', \'all\', 0, 1)', [pAdmin]);
+  await db.query('INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (2, \'ZahidAneesRoxy4599@\', ?, \'Zahid Anees\', \'staff\', \'day\', 25000, 1)', [pZahid]);
+  await db.query('INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (3, \'BalochRoxy4599@\', ?, \'Hussnain Baloch\', \'staff\', \'night\', 9000, 1)', [pBaloch]);
   console.log('2. Users seeded: Bilal Ahmad (Admin), Zahid Anees (Day), Hussnain Baloch (Night).');
 
   // 3. Seed Tables

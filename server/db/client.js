@@ -171,13 +171,13 @@ async function getLocalDb() {
     // Run seed
     try {
       const bcrypt = require('bcryptjs');
-      const pAdmin = bcrypt.hashSync('admin123', 10);
-      const pZahid = bcrypt.hashSync('zahid123', 10);
-      const pHussnain = bcrypt.hashSync('hussnain123', 10);
+      const pAdmin = bcrypt.hashSync('Ahad4599@', 10);
+      const pZahid = bcrypt.hashSync('ZahidRoxy4599', 10);
+      const pBaloch = bcrypt.hashSync('BalochRoxy4599@', 10);
 
-      db.run("INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (1, 'admin', ?, 'Bilal Ahmad (Owner)', 'admin', 'all', 0, 1)", [pAdmin]);
-      db.run("INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (2, 'zahid', ?, 'Zahid Anees', 'staff', 'day', 25000, 1)", [pZahid]);
-      db.run("INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (3, 'hussnain', ?, 'Hussnain Baloch', 'staff', 'night', 9000, 1)", [pHussnain]);
+      db.run("INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (1, 'BilalAhmad4599@', ?, 'Bilal Ahmad (Owner)', 'admin', 'all', 0, 1)", [pAdmin]);
+      db.run("INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (2, 'ZahidAneesRoxy4599@', ?, 'Zahid Anees', 'staff', 'day', 25000, 1)", [pZahid]);
+      db.run("INSERT OR REPLACE INTO users (id, username, password, full_name, role, shift, monthly_salary, is_active) VALUES (3, 'BalochRoxy4599@', ?, 'Hussnain Baloch', 'staff', 'night', 9000, 1)", [pBaloch]);
 
       db.run("INSERT OR REPLACE INTO snooker_tables (id, table_number, tier, single_frame_rate, double_frame_rate, century_rate_per_min, notes) VALUES (1, 'Table 1', 'premium', 150, 300, 10, 'Premium Table 1')");
       db.run("INSERT OR REPLACE INTO snooker_tables (id, table_number, tier, single_frame_rate, double_frame_rate, century_rate_per_min, notes) VALUES (2, 'Table 2', 'premium', 150, 300, 10, 'Premium Table 2')");
