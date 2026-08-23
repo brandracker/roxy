@@ -50,6 +50,23 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.get('/api/d1-diag', async (req, res) => {
+  try {
+    const db = require('./db/client');
+    const qRes = await db.query('SELECT 1 as connected');
+    res.json({ success: true, qRes });
+  } catch(err) {
+    res.json({
+      success: false,
+      err: err.message,
+      account_id_length: process.env.CLOUDFLARE_ACCOUNT_ID ? process.env.CLOUDFLARE_ACCOUNT_ID.length : 0,
+      database_id_length: process.env.CLOUDFLARE_DATABASE_ID ? process.env.CLOUDFLARE_DATABASE_ID.length : 0,
+      token_length: process.env.CLOUDFLARE_API_TOKEN ? process.env.CLOUDFLARE_API_TOKEN.length : 0,
+      token_prefix: process.env.CLOUDFLARE_API_TOKEN ? process.env.CLOUDFLARE_API_TOKEN.substring(0, 6) : null
+    });
+  }
+});
+
 // SPA fallback for all frontend views
 app.get(/^(?!\/api).*/, (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
