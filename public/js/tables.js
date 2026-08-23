@@ -96,9 +96,9 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
       <div style="display:flex;align-items:center;gap:6px;background:var(--bg-input);padding:4px 8px;border-radius:8px;border:1px solid var(--border);">
         <i class="fa-solid fa-calendar-day" style="color:var(--neon-cyan);font-size:0.9rem;"></i>
         <select id="tableQuickDateSelect" onchange="handleTableQuickDate(this.value)" style="background:transparent;border:none;color:var(--text-primary);font-size:0.85rem;font-weight:700;cursor:pointer;outline:none;">
-          <option value="today" ${isToday ? 'selected' : ''}>Today (آج)</option>
-          <option value="yesterday">Yesterday (کل)</option>
-          <option value="custom" ${!isToday ? 'selected' : ''}>Pick Date (کیلنڈر)</option>
+          <option value="today" ${isToday ? 'selected' : ''}>Today</option>
+          <option value="yesterday">Yesterday</option>
+          <option value="custom" ${!isToday ? 'selected' : ''}>Pick Date</option>
         </select>
         <input type="date" id="tableFilterDate" value="${dateVal}" onchange="filterTableEntries()" style="padding:2px 6px;font-size:0.85rem;border-radius:6px;background:#181818;color:var(--text-primary);border:1px solid var(--border);cursor:pointer;">
       </div>
@@ -128,7 +128,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
 
       <!-- 4. Action Buttons -->
       <button class="btn btn-success btn-sm" onclick="openWasooliModal()" style="font-weight:700;">
-        <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Receive Wasooli (وصولی)
+        <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Receive Wasooli
       </button>
       <button class="btn btn-outline btn-sm" onclick="openMasterBillModal(1)">
         <i class="fa-solid fa-file-invoice" style="margin-right:4px;"></i> Instant Bill
@@ -171,12 +171,12 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
           <div style="display:flex;align-items:center;gap:12px;">
             <i class="fa-solid fa-lock" style="color:var(--neon-orange);font-size:1.5rem;"></i>
             <div>
-              <div style="font-weight:800;color:var(--neon-orange);font-size:0.95rem;">Past Date (Read-Only Mode) — پرانی تاریخ مقفل ہے</div>
+              <div style="font-weight:800;color:var(--neon-orange);font-size:0.95rem;">Past Date (Read-Only Mode)</div>
               <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:2px;">Staff cannot start new sessions or add bills on past dates. Switch back to <strong>Today</strong> to record live bills.</div>
             </div>
           </div>
           <button class="btn btn-sm btn-primary" onclick="handleTableQuickDate('today')" style="font-weight:700;">
-            <i class="fa-solid fa-calendar-day" style="margin-right:4px;"></i> Switch to Today (آج کی تاریخ)
+            <i class="fa-solid fa-calendar-day" style="margin-right:4px;"></i> Switch to Today
           </button>
         </div>
       ` : ''}
@@ -265,7 +265,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
       <div class="card" style="margin-bottom:24px;">
         <div class="card-header" style="background:#0d0d0d;">
           <div class="card-title">
-            <span><i class="fa-solid fa-circle-play" style="color:var(--neon-green);margin-right:8px;font-size:1.15rem;"></i> Live Active Sessions — جاری سیشن (${activeSessions.length})</span>
+            <span><i class="fa-solid fa-circle-play" style="color:var(--neon-green);margin-right:8px;font-size:1.15rem;"></i> Live Active Sessions (${activeSessions.length})</span>
           </div>
         </div>
 
@@ -397,7 +397,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
       <div class="card">
         <div class="card-header" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div class="card-title">
-            <span><i class="fa-solid fa-list-check" style="color:var(--neon-cyan);margin-right:8px;"></i> Tables Counter Bills & Activity History — ٹیبل انٹری لاگ (${recentTableEntries.length})</span>
+            <span><i class="fa-solid fa-list-check" style="color:var(--neon-cyan);margin-right:8px;"></i> Tables Counter Bills & Activity History (${recentTableEntries.length})</span>
           </div>
           <div style="font-size:0.85rem;color:var(--text-muted);">
             Viewing: <strong style="color:var(--neon-cyan);">${formatDate(dateVal)}</strong>
@@ -469,7 +469,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th style="min-width:140px;">Exact Time — وقت</th>
+                    <th style="min-width:140px;">Exact Time</th>
                     <th>Activity / Table</th>
                     <th>Player / Customer</th>
                     <th>Session Breakdown / Details</th>
@@ -489,7 +489,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                           <td>${formatTimeBadge(act.created_at)}</td>
                           <td>
                             <span class="badge badge-success" style="font-weight:700;font-size:0.75rem;padding:3px 8px;">
-                              <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Wasooli (وصولی)
+                              <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Wasooli
                             </span>
                           </td>
                           <td>
@@ -884,41 +884,41 @@ function openStartCenturyOptionsModal(sessionId, tableId, tableName) {
   openModal(`<i class="fa-solid fa-stopwatch" style="color:var(--neon-gold);margin-right:6px;"></i> Start Century Stopwatch — ${tableName}`, `
     <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.88rem;">
       Did the Century game just start, or did staff forget to press start earlier?<br>
-      <span style="color:var(--neon-gold);font-weight:700;">Choose when the Century match actually began (وقت منتخب کریں):</span>
+      <span style="color:var(--neon-gold);font-weight:700;">Choose when the Century match actually began:</span>
     </div>
 
     <!-- Quick Backdate Delay Buttons -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px;">
       <button type="button" class="btn btn-primary" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 0)" style="padding:10px 6px;font-weight:800;font-size:0.85rem;">
-        <i class="fa-solid fa-play" style="margin-right:4px;"></i> Start NOW (ابھی)
+        <i class="fa-solid fa-play" style="margin-right:4px;"></i> Start NOW
       </button>
       <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 5)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left"></i> 5m Ago (-۵ منٹ)
+        <i class="fa-solid fa-clock-rotate-left"></i> 5m Ago
       </button>
       <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 10)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left"></i> 10m Ago (-۱۰ منٹ)
+        <i class="fa-solid fa-clock-rotate-left"></i> 10m Ago
       </button>
       <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 15)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left"></i> 15m Ago (-۱۵ منٹ)
+        <i class="fa-solid fa-clock-rotate-left"></i> 15m Ago
       </button>
       <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 20)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left"></i> 20m Ago (-۲۰ منٹ)
+        <i class="fa-solid fa-clock-rotate-left"></i> 20m Ago
       </button>
       <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 30)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left"></i> 30m Ago (-۳۰ منٹ)
+        <i class="fa-solid fa-clock-rotate-left"></i> 30m Ago
       </button>
       <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 45)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left"></i> 45m Ago (-۴۵ منٹ)
+        <i class="fa-solid fa-clock-rotate-left"></i> 45m Ago
       </button>
       <button type="button" class="btn btn-outline" onclick="submitStartCenturyWithOptions(${sessionId}, ${tableId}, 60)" style="padding:10px 6px;font-weight:700;font-size:0.82rem;border-color:var(--neon-gold);color:var(--neon-gold);">
-        <i class="fa-solid fa-clock-rotate-left"></i> 1 Hr Ago (-۱ گھنٹہ)
+        <i class="fa-solid fa-clock-rotate-left"></i> 1 Hr Ago
       </button>
     </div>
 
     <!-- Direct Custom Minutes Ago Input -->
     <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;margin-bottom:12px;">
       <div style="font-size:0.8rem;font-weight:700;color:var(--neon-gold);margin-bottom:8px;">
-        <i class="fa-solid fa-hourglass-start" style="margin-right:4px;"></i> Custom Minutes Ago (کتنے منٹ پہلے شروع ہوا؟):
+        <i class="fa-solid fa-hourglass-start" style="margin-right:4px;"></i> Custom Minutes Ago:
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <input type="number" id="startCenturyCustomMinsInput" min="1" max="720" placeholder="e.g. 10 or 25" style="flex:1;padding:8px 12px;font-size:1rem;background:var(--bg-input);border:1px solid var(--border);border-radius:8px;color:var(--neon-gold);font-weight:800;" onkeydown="if(event.key==='Enter') submitStartCenturyWithCustomMinutes(${sessionId}, ${tableId})">
@@ -931,7 +931,7 @@ function openStartCenturyOptionsModal(sessionId, tableId, tableName) {
     <!-- Custom Past Clock Time Picker -->
     <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;">
       <div style="font-size:0.8rem;font-weight:700;color:var(--text-secondary);margin-bottom:8px;">
-        <i class="fa-solid fa-clock" style="margin-right:4px;"></i> Type / Pick Exact Clock Time (درست گھڑی کا وقت درج کریں):
+        <i class="fa-solid fa-clock" style="margin-right:4px;"></i> Type / Pick Exact Clock Time:
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <input type="time" id="startCenturyCustomTime" value="${timeStr}" style="flex:1;padding:8px 12px;font-size:1rem;background:var(--bg-input);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);">
@@ -1027,10 +1027,10 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
   const coldDrinks    = activeCanteen.filter(i => i.category === 'cold_drinks');
   const otherItems    = activeCanteen.filter(i => i.category !== 'cigarettes' && i.category !== 'cold_drinks');
 
-  openModal(`<i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:6px;"></i> Start New Session (میچ و کینٹین سیشن)`, `
+  openModal(`<i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:6px;"></i> Start New Session`, `
     <!-- ── MATCH / SESSION TYPE ────────────────────────── -->
     <div style="margin-bottom:14px;">
-      <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:8px;">Session Type — سیشن کی قسم</div>
+      <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:8px;">Session Type</div>
       <div class="match-type-toggle" id="nsmMatchToggle" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;">
         <label id="nsm-solo-lbl" class="active-pill" onclick="setNsmMatchType('solo')">
           <input type="radio" name="nsmMatchType" value="solo" checked style="display:none;">
@@ -1051,7 +1051,7 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
     <div id="nsm-table-section" style="margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);">
-          Select Table(s) — ٹیبل منتخب کریں <span id="nsm-table-optional-hint" style="color:var(--neon-gold);display:none;">(اختیاری)</span>
+          Select Table(s) <span id="nsm-table-optional-hint" style="color:var(--neon-gold);display:none;">(Optional)</span>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
@@ -1093,17 +1093,17 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
 
     <!-- ── CUSTOMER / PLAYER NAMES ─────────────────────── -->
     <div id="nsm-solo-box" style="margin-bottom:16px;">
-      <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:6px;">Customer / Group Name — نام *</div>
+      <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:6px;">Customer / Group Name *</div>
       <input type="text" class="wizard-name-input" id="nsm-name" placeholder="e.g. Ahmed & Friends" onkeydown="if(event.key==='Enter') submitNewSessionModal()">
     </div>
     <div id="nsm-vs-box" style="display:none;margin-bottom:16px;">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
         <div>
-          <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:6px;">Player 1 — کھلاڑی ۱</div>
+          <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:6px;">Player 1</div>
           <input type="text" class="wizard-name-input" id="nsm-p1" placeholder="e.g. Ahmed">
         </div>
         <div>
-          <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:6px;">Player 2 — کھلاڑی ۲</div>
+          <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:6px;">Player 2</div>
           <input type="text" class="wizard-name-input" id="nsm-p2" placeholder="e.g. Ali" onkeydown="if(event.key==='Enter') submitNewSessionModal()">
         </div>
       </div>
@@ -1113,20 +1113,20 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
     <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:10px 14px;margin-bottom:14px;">
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:700;color:var(--neon-gold);font-size:0.9rem;margin:0;">
         <input type="checkbox" id="nsm-start-century-check" ${autoStartCentury ? 'checked' : ''} onchange="toggleNsmCenturyOptions()" style="width:18px;height:18px;cursor:pointer;accent-color:var(--neon-gold);">
-        <span><i class="fa-solid fa-stopwatch" style="margin-right:4px;"></i> Start Century Stopwatch Immediately (سنچری ٹائمر فوراً آن کریں)</span>
+        <span><i class="fa-solid fa-stopwatch" style="margin-right:4px;"></i> Start Century Stopwatch Immediately</span>
       </label>
       
       <div id="nsm-century-options-panel" style="${autoStartCentury ? '' : 'display:none;'}margin-top:10px;padding-top:10px;border-top:1px dashed #333333;">
         <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">
-          Century Start Time (کب شروع ہوا؟):
+          Century Start Time:
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <button type="button" class="btn btn-sm nsm-cent-pill active-pill" id="nsm-cpill-0" onclick="setNsmCenturyDelay(0)" style="padding:4px 9px;font-size:0.78rem;">Just Now (ابھی)</button>
+          <button type="button" class="btn btn-sm nsm-cent-pill active-pill" id="nsm-cpill-0" onclick="setNsmCenturyDelay(0)" style="padding:4px 9px;font-size:0.78rem;">Just Now</button>
           <button type="button" class="btn btn-sm nsm-cent-pill" id="nsm-cpill-5" onclick="setNsmCenturyDelay(5)" style="padding:4px 9px;font-size:0.78rem;">-5m</button>
           <button type="button" class="btn btn-sm nsm-cent-pill" id="nsm-cpill-10" onclick="setNsmCenturyDelay(10)" style="padding:4px 9px;font-size:0.78rem;">-10m</button>
           <button type="button" class="btn btn-sm nsm-cent-pill" id="nsm-cpill-15" onclick="setNsmCenturyDelay(15)" style="padding:4px 9px;font-size:0.78rem;">-15m</button>
           <button type="button" class="btn btn-sm nsm-cent-pill" id="nsm-cpill-30" onclick="setNsmCenturyDelay(30)" style="padding:4px 9px;font-size:0.78rem;">-30m</button>
-          <input type="number" id="nsm-custom-delay-mins" min="0" max="600" placeholder="Custom Mins (منٹ)" oninput="setNsmCenturyDelay(this.value, true)" style="width:125px;padding:4px 8px;font-size:0.8rem;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;color:var(--neon-gold);font-weight:800;">
+          <input type="number" id="nsm-custom-delay-mins" min="0" max="600" placeholder="Custom Mins" oninput="setNsmCenturyDelay(this.value, true)" style="width:125px;padding:4px 8px;font-size:0.8rem;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;color:var(--neon-gold);font-weight:800;">
         </div>
       </div>
     </div>
@@ -1135,7 +1135,7 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
     <div style="border-top:1px solid var(--border);padding-top:14px;margin-bottom:6px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div style="font-size:0.82rem;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:var(--neon-cyan);">
-          <i class="fa-solid fa-mug-hot" style="margin-right:4px;"></i> Add Canteen Items (سیشن کے ساتھ کینٹین اشیاء)
+          <i class="fa-solid fa-mug-hot" style="margin-right:4px;"></i> Add Canteen Items
         </div>
         <span id="nsm-canteen-total-badge" style="font-size:0.82rem;color:var(--neon-green);font-weight:800;display:none;"></span>
       </div>
@@ -1450,7 +1450,7 @@ function openInlineSessionWizard(tableId) {
     <div style="margin-top:10px;border-top:1px dashed #282828;padding-top:10px;">
       <label class="wizard-check-row" onclick="toggleWizardLinkTable(${tableId})">
         <input type="checkbox" id="wizard-link-check-${tableId}">
-        <span><i class="fa-solid fa-link" style="margin-right:4px;"></i> Also occupy another table (گروپ ٹیبل لنک)</span>
+        <span><i class="fa-solid fa-link" style="margin-right:4px;"></i> Also occupy another table</span>
       </label>
       <div id="wizard-link-table-row-${tableId}" style="display:none;" class="wizard-link-table-row">
         <div class="wizard-label">Select Extra Table</div>
@@ -1468,7 +1468,7 @@ function openInlineSessionWizard(tableId) {
   panel.innerHTML = `
     <div class="session-wizard-panel" id="wizard-inner-${tableId}">
       <!-- Match Type Toggle -->
-      <div class="wizard-label">Match Type — میچ کی قسم</div>
+      <div class="wizard-label">Match Type</div>
       <div class="match-type-toggle" id="wizard-match-toggle-${tableId}">
         <label id="wizard-solo-label-${tableId}" class="active-pill" onclick="setWizardMatchType(${tableId}, 'solo')">
           <input type="radio" name="wizard-match-${tableId}" value="solo" checked>
@@ -1482,7 +1482,7 @@ function openInlineSessionWizard(tableId) {
 
       <!-- Solo Name Field -->
       <div id="wizard-solo-box-${tableId}" style="margin-top:12px;">
-        <div class="wizard-label">Customer / Group Name — نام *</div>
+        <div class="wizard-label">Customer / Group Name *</div>
         <input
           type="text"
           class="wizard-name-input"
@@ -1495,7 +1495,7 @@ function openInlineSessionWizard(tableId) {
 
       <!-- VS Fields (hidden by default) -->
       <div id="wizard-vs-box-${tableId}" style="display:none;margin-top:12px;">
-        <div class="wizard-label">Player 1 — کھلاڑی ۱</div>
+        <div class="wizard-label">Player 1</div>
         <input
           type="text"
           class="wizard-name-input"
@@ -1503,7 +1503,7 @@ function openInlineSessionWizard(tableId) {
           placeholder="e.g. Ahmed"
           style="margin-bottom:8px;"
         >
-        <div class="wizard-label" style="margin-top:4px;">Player 2 — کھلاڑی ۲</div>
+        <div class="wizard-label" style="margin-top:4px;">Player 2</div>
         <input
           type="text"
           class="wizard-name-input"
@@ -1757,7 +1757,7 @@ function openUnlinkTableModal(sessionId, customerName, tableIds) {
   `, `
     <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
     <button class="btn btn-danger" onclick="submitUnlinkTable(${sessionId})" style="background:var(--neon-red);border:none;font-weight:700;color:#fff;">
-      <i class="fa-solid fa-link-slash" style="margin-right:4px;"></i> Unlink & Free Up Table (ٹیبل آزاد کریں)
+      <i class="fa-solid fa-link-slash" style="margin-right:4px;"></i> Unlink & Free Up Table
     </button>
   `);
 }
@@ -1865,17 +1865,17 @@ function renderEditSessionModal() {
         ${s.match_type === 'vs' ? `
           <div class="form-row">
             <div class="form-group" style="flex:1;">
-              <label>Player 1 (کھلاڑی ۱)</label>
+              <label>Player 1</label>
               <input type="text" id="editSessionP1" value="${s.player1_name || ''}" oninput="_editingSession.player1_name = this.value" placeholder="e.g. Ahmed">
             </div>
             <div class="form-group" style="flex:1;">
-              <label>Player 2 (کھلاڑی ۲)</label>
+              <label>Player 2</label>
               <input type="text" id="editSessionP2" value="${s.player2_name || ''}" oninput="_editingSession.player2_name = this.value" placeholder="e.g. Ali">
             </div>
           </div>
         ` : `
           <div class="form-group">
-            <label>Customer / Tab Name (گاہک کا نام)</label>
+            <label>Customer / Tab Name</label>
             <input type="text" id="editSessionCustName" value="${s.customer_name || s.player1_name || ''}" oninput="_editingSession.customer_name = this.value; _editingSession.player1_name = this.value;" placeholder="e.g. Bilal & Friends">
           </div>
         `}
@@ -1884,7 +1884,7 @@ function renderEditSessionModal() {
       <!-- 2. TIME & DELAY MANAGEMENT (SESSION & CENTURY START TIMES) -->
       <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;">
         <div style="font-size:0.8rem;font-weight:700;color:var(--neon-gold);margin-bottom:10px;text-transform:uppercase;display:flex;align-items:center;gap:6px;">
-          <i class="fa-solid fa-clock" style="margin-right:4px;"></i> Time & Delay Management — وقت و تاخیر ترمیم
+          <i class="fa-solid fa-clock" style="margin-right:4px;"></i> Time & Delay Management
         </div>
 
         <!-- Session Overall Start Time -->
@@ -2032,7 +2032,7 @@ function renderEditSessionModal() {
   `, `
     <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
     <button class="btn btn-primary" onclick="submitEditSession(${s.id})" style="font-weight:800;padding:8px 20px;">
-      <i class="fa-solid fa-floppy-disk" style="margin-right:4px;"></i> Save Changes (محفوظ کریں)
+      <i class="fa-solid fa-floppy-disk" style="margin-right:4px;"></i> Save Changes
     </button>
   `);
 }
@@ -2212,7 +2212,7 @@ function openAddCanteenToSessionModal(sessionId, customerName) {
     </div>
   `, `
     <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-    <button class="btn btn-primary" onclick="submitAddCanteenToSession(${sessionId})"><i class="fa-solid fa-check" style="margin-right:4px;"></i> Add to Tab (شامل کریں)</button>
+    <button class="btn btn-primary" onclick="submitAddCanteenToSession(${sessionId})"><i class="fa-solid fa-check" style="margin-right:4px;"></i> Add to Tab</button>
   `);
 }
 
@@ -2302,7 +2302,7 @@ async function openCheckoutSessionModal(sessionId) {
       <!-- ── EDIT BILL & DISCOUNT SECTION (Staff Empowerment) ──── -->
       <div style="background:#0d0d0d;border:1px solid #222222;border-radius:8px;padding:12px;margin-bottom:12px;">
         <div style="font-size:0.82rem;font-weight:800;color:var(--neon-gold);margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-          <i class="fa-solid fa-pen-to-square"></i> Staff Bill Customization & Discount (بل میں رعایت / ترمیم)
+          <i class="fa-solid fa-pen-to-square"></i> Staff Bill Customization & Discount
         </div>
         <div class="form-row" style="margin-bottom:8px;">
           <div class="form-group" style="margin:0;">
@@ -2327,7 +2327,7 @@ async function openCheckoutSessionModal(sessionId) {
     </div>
 
     <!-- Payment Switcher -->
-    <label style="font-weight:700;font-size:0.84rem;margin-bottom:8px;display:block;">Payment Method — ادائیگی کا طریقہ</label>
+    <label style="font-weight:700;font-size:0.84rem;margin-bottom:8px;display:block;">Payment Method</label>
     <div class="payment-methods-tabs" style="display:flex;gap:8px;margin-bottom:14px;">
       <div class="pm-tab active" id="chkPmCash" onclick="selectCheckoutPm('cash')"><i class="fa-solid fa-money-bill-wave" style="margin-right:4px;"></i> Cash</div>
       <div class="pm-tab" id="chkPmOnline" onclick="selectCheckoutPm('online')"><i class="fa-solid fa-mobile-screen" style="margin-right:4px;"></i> Online</div>
@@ -2578,7 +2578,7 @@ async function openQuickEntryModal(tableId, tableName, type, amount) {
   selectedPaymentProofBase64 = null;
   const profilesRes = await get('/credit/profiles');
   const creditProfiles = profilesRes?.data || [];
-  const typeTitle = type === 'single_frame' ? 'Single Frame (سنگل فریم)' : 'Double Frame (ڈبل فریم)';
+  const typeTitle = type === 'single_frame' ? 'Single Frame' : 'Double Frame';
 
   openModal(`<i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:6px;"></i> Quick Entry — ${tableName}`, `
     <div style="text-align:center;padding:6px 0 16px;">
@@ -2586,7 +2586,7 @@ async function openQuickEntryModal(tableId, tableName, type, amount) {
       <div style="font-size:2.4rem;font-weight:800;color:var(--neon-gold);margin:4px 0;">${formatCurrency(amount)}</div>
     </div>
 
-    <label>Payment Method — ادائیگی کا طریقہ</label>
+    <label>Payment Method</label>
     <div class="payment-methods-tabs">
       <div class="pm-tab active" id="qPmCash" onclick="selectQuickPm('cash')"><i class="fa-solid fa-money-bill-wave" style="margin-right:4px;"></i> Cash</div>
       <div class="pm-tab" id="qPmOnline" onclick="selectQuickPm('online')"><i class="fa-solid fa-mobile-screen" style="margin-right:4px;"></i> Online</div>
@@ -2620,7 +2620,7 @@ async function openQuickEntryModal(tableId, tableName, type, amount) {
     </div>
   `, `
     <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-    <button class="btn btn-primary btn-lg" onclick="submitQuickEntry(${tableId}, '${type}', ${amount})"><i class="fa-solid fa-check" style="margin-right:4px;"></i> Save Entry (محفوظ کریں)</button>
+    <button class="btn btn-primary btn-lg" onclick="submitQuickEntry(${tableId}, '${type}', ${amount})"><i class="fa-solid fa-check" style="margin-right:4px;"></i> Save Entry</button>
   `);
 }
 
@@ -2733,10 +2733,10 @@ async function openMasterBillModal(defaultTableId = 1, initialCanteenId = null, 
     currentSessionBill.canteen_cart[initialCanteenId] = initialQty || 1;
   }
 
-  openModal(`<i class="fa-solid fa-file-invoice-dollar" style="color:var(--neon-cyan);margin-right:6px;"></i> Combined Bill Generator (جامع کاؤنٹر بل)`, `
+  openModal(`<i class="fa-solid fa-file-invoice-dollar" style="color:var(--neon-cyan);margin-right:6px;"></i> Combined Bill Generator`, `
     <div class="form-row">
       <div class="form-group">
-        <label>Player Name (گاہک کا نام)</label>
+        <label>Customer / Player Name</label>
         <input type="text" id="billPlayer1Name" placeholder="e.g. Ahmed Khan">
       </div>
       <div class="form-group">
@@ -2833,7 +2833,7 @@ async function openMasterBillModal(defaultTableId = 1, initialCanteenId = null, 
     </div>
   `, `
     <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-    <button class="btn btn-primary btn-lg" onclick="submitMasterSessionBill()"><i class="fa-solid fa-check" style="margin-right:4px;"></i> Complete Bill (محفوظ کریں)</button>
+    <button class="btn btn-primary btn-lg" onclick="submitMasterSessionBill()"><i class="fa-solid fa-check" style="margin-right:4px;"></i> Complete Bill</button>
   `);
 
   renderBillCanteenList();

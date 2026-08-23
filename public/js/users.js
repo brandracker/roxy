@@ -20,7 +20,7 @@ async function renderUsers() {
     content.innerHTML = `
       <div class="card">
         <div class="card-header">
-          <div class="card-title"><i class="fa-solid fa-users-gear" style="color:var(--neon-cyan);margin-right:6px;"></i> Club Staff & Admin Accounts — عملہ اکاؤنٹس</div>
+          <div class="card-title"><i class="fa-solid fa-users-gear" style="color:var(--neon-cyan);margin-right:6px;"></i> Club Staff & Admin Accounts</div>
         </div>
         <div class="card-body" style="padding:0">
           <table class="data-table">

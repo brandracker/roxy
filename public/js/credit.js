@@ -15,7 +15,7 @@ async function renderCredit() {
   const user = getUser();
 
   document.getElementById('pageActions').innerHTML = `
-    <button class="btn btn-primary btn-sm" onclick="openNewProfileModal()"><i class="fa-solid fa-user-plus" style="margin-right:4px;"></i> New Customer Profile (نیا کھاتہ)</button>
+    <button class="btn btn-primary btn-sm" onclick="openNewProfileModal()"><i class="fa-solid fa-user-plus" style="margin-right:4px;"></i> New Customer Profile</button>
   `;
 
   try {
@@ -31,19 +31,19 @@ async function renderCredit() {
         <div class="stat-card red">
           <div class="stat-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
           <div class="stat-value">${formatCurrency(totalOutstanding)}</div>
-          <div class="stat-label">Total Udhaar Balance — کل ادھار رقم</div>
+          <div class="stat-label">Total Udhaar Balance</div>
           <div class="stat-sub">Across all customer accounts</div>
         </div>
         <div class="stat-card gold">
           <div class="stat-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
           <div class="stat-value">${overdueCount}</div>
-          <div class="stat-label">Overdue Customers — واجب الادا افراد</div>
+          <div class="stat-label">Overdue Customers</div>
           <div class="stat-sub">Past promised payment date</div>
         </div>
         <div class="stat-card green">
           <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
           <div class="stat-value">${allCreditProfiles.length}</div>
-          <div class="stat-label">Total Accounts — کل کھاتے</div>
+          <div class="stat-label">Total Accounts</div>
           <div class="stat-sub">Registered credit profiles</div>
         </div>
       </div>
@@ -55,10 +55,10 @@ async function renderCredit() {
         </div>
         <div class="flex items-center gap-2" style="flex-wrap:wrap;">
           <select id="creditStatusFilter" onchange="filterCreditCards()" style="width:auto">
-            <option value="">All Status — تمام کھاتے</option>
-            <option value="pending">Pending Balance (باقی رقم)</option>
-            <option value="overdue">Overdue (تاخیر شدہ)</option>
-            <option value="cleared">Cleared (بے باق)</option>
+            <option value="">All Statuses</option>
+            <option value="pending">Pending Balance</option>
+            <option value="overdue">Overdue</option>
+            <option value="cleared">Cleared</option>
           </select>
 
           <!-- View Mode Toggle -->
@@ -95,13 +95,13 @@ function renderCreditProfiles(profiles, user) {
           <table class="data-table">
             <thead>
               <tr>
-                <th style="min-width:180px;">Customer / Khata — کھاتے دار</th>
-                <th>Status — حیثیت</th>
-                <th>Remaining Due — بقایا رقم</th>
-                <th>Total Udhaar — کل ادھار</th>
-                <th>Total Wasooli — وصول شدہ</th>
-                <th>Due Date — واپسی تاریخ</th>
-                <th style="text-align:center;min-width:240px;">Quick Actions — ایکشن</th>
+                <th style="min-width:180px;">Customer / Account</th>
+                <th>Status</th>
+                <th>Remaining Due</th>
+                <th>Total Udhaar</th>
+                <th>Total Wasooli</th>
+                <th>Due Date</th>
+                <th style="text-align:center;min-width:240px;">Quick Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -151,7 +151,7 @@ function renderCreditProfiles(profiles, user) {
                     <td style="text-align:center;">
                       <div class="flex gap-2 justify-center" style="flex-wrap:wrap;">
                         <button class="btn btn-success btn-sm" style="font-weight:700;padding:5px 10px;" onclick="openWasooliModal(${p.id}, '${p.full_name}', ${p.remaining_balance})" title="Receive Cash/Online Wasooli">
-                          <i class="fa-solid fa-hand-holding-dollar" style="margin-right:3px;"></i> Wasooli (وصولی)
+                          <i class="fa-solid fa-hand-holding-dollar" style="margin-right:3px;"></i> Wasooli
                         </button>
                         <button class="btn btn-outline btn-sm" style="padding:5px 10px;" onclick="openAddUdhaarModal(${p.id}, '${p.full_name}')" title="Add Manual Udhaar">
                           <i class="fa-solid fa-plus" style="margin-right:3px;"></i> +Udhaar
@@ -215,7 +215,7 @@ function renderCreditProfiles(profiles, user) {
             <!-- Action Buttons -->
             <div class="flex gap-2 mt-4" style="flex-wrap:wrap;">
               <button class="btn btn-success btn-sm" style="flex:1;min-width:120px;" onclick="openWasooliModal(${p.id}, '${p.full_name}', ${p.remaining_balance})">
-                <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Wasooli (وصولی)
+                <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Wasooli
               </button>
               <button class="btn btn-outline btn-sm" onclick="openAddUdhaarModal(${p.id}, '${p.full_name}')">
                 <i class="fa-solid fa-plus" style="margin-right:4px;"></i> Udhaar
@@ -276,10 +276,10 @@ async function openWasooliModal(profileId = null, name = '', currentBalance = 0)
   const selectedProfile = profileId ? profiles.find(p => p.id == profileId) : null;
   const initialBal = selectedProfile ? selectedProfile.remaining_balance : (currentBalance || 0);
 
-  openModal(`<i class="fa-solid fa-hand-holding-dollar" style="color:var(--neon-green);margin-right:6px;"></i> Record Wasooli — ادھار وصولی`, `
+  openModal(`<i class="fa-solid fa-hand-holding-dollar" style="color:var(--neon-green);margin-right:6px;"></i> Record Wasooli`, `
     ${!profileId ? `
       <div class="form-group mb-3">
-        <label>Select Customer Profile — کھاتہ دار منتخب کریں *</label>
+        <label>Select Customer Profile *</label>
         <select id="wasooliProfileSelect" onchange="updateWasooliBalanceDisplay(this.value)">
           <option value="">-- Choose Customer --</option>
           ${profiles.filter(p => p.remaining_balance > 0).map(p => `
@@ -302,12 +302,12 @@ async function openWasooliModal(profileId = null, name = '', currentBalance = 0)
     </div>
 
     <div class="form-group">
-      <label>Amount Received (Rs.) — موصول رقم *</label>
+      <label>Amount Received (Rs.) *</label>
       <input type="number" id="wasooliAmount" value="${initialBal > 0 ? initialBal : ''}" placeholder="Enter amount received" min="1">
     </div>
 
     <!-- Payment Tabs -->
-    <label>Payment Method — ادائیگی کا طریقہ</label>
+    <label>Payment Method</label>
     <div class="payment-methods-tabs">
       <div class="pm-tab active" id="wPmCash" onclick="selectWasooliPm('cash')"><i class="fa-solid fa-money-bill-wave" style="margin-right:4px;"></i> Cash</div>
       <div class="pm-tab" id="wPmOnline" onclick="selectWasooliPm('online')"><i class="fa-solid fa-mobile-screen" style="margin-right:4px;"></i> Online Transfer</div>
@@ -328,7 +328,7 @@ async function openWasooliModal(profileId = null, name = '', currentBalance = 0)
     </div>
   `, `
     <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-    <button class="btn btn-success btn-lg" onclick="submitUniversalWasooli(${profileId || 'null'})"><i class="fa-solid fa-check" style="margin-right:4px;"></i> Save Wasooli (وصولی محفوظ کریں)</button>
+    <button class="btn btn-success btn-lg" onclick="submitUniversalWasooli(${profileId || 'null'})"><i class="fa-solid fa-check" style="margin-right:4px;"></i> Save Wasooli</button>
   `);
 }
 
@@ -387,12 +387,12 @@ async function submitUniversalWasooli(defaultProfileId = null) {
 function openAddUdhaarModal(profileId, name) {
   openModal(`<i class="fa-solid fa-plus" style="color:var(--neon-gold);margin-right:6px;"></i> Add Udhaar — ${name}`, `
     <div class="form-group">
-      <label>Udhaar Amount (Rs.) — ادھار رقم *</label>
+      <label>Udhaar Amount (Rs.) *</label>
       <input type="number" id="addUdhaarAmount" placeholder="Enter amount" min="1">
     </div>
 
     <div class="form-group">
-      <label>New Due Date — واپسی کی تاریخ</label>
+      <label>New Due Date</label>
       <input type="date" id="addUdhaarDueDate" value="${new Date(Date.now() + 7*86400000).toISOString().split('T')[0]}">
     </div>
 
@@ -435,7 +435,7 @@ async function submitAddUdhaar(profileId) {
 function openNewProfileModal() {
   const nextWeek = new Date(Date.now() + 7*86400000).toISOString().split('T')[0];
 
-  openModal(`<i class="fa-solid fa-user-plus" style="color:var(--neon-cyan);margin-right:6px;"></i> New Credit Profile (نیا کھاتہ)`, `
+  openModal(`<i class="fa-solid fa-user-plus" style="color:var(--neon-cyan);margin-right:6px;"></i> New Credit Profile`, `
     <div class="form-row">
       <div class="form-group">
         <label>Customer Full Name *</label>
@@ -504,18 +504,18 @@ async function viewCustomerHistory(profileId) {
   const p = res.data.profile;
   const txs = res.data.transactions || [];
 
-  openModal(`<i class="fa-solid fa-file-lines" style="color:var(--neon-cyan);margin-right:6px;"></i> Customer Ledger (کھاتہ تفصیلات) — ${p.full_name}`, `
+  openModal(`<i class="fa-solid fa-file-lines" style="color:var(--neon-cyan);margin-right:6px;"></i> Customer Ledger — ${p.full_name}`, `
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px;background:#141414;border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;margin-bottom:16px;">
       <div>
-        <div class="text-muted text-sm">Total Udhaar Taken (کل ادھار)</div>
+        <div class="text-muted text-sm">Total Udhaar Taken</div>
         <div style="font-weight:800;color:var(--text-primary);font-size:1.15rem;margin-top:2px;">${formatCurrency(p.total_udhaar)}</div>
       </div>
       <div>
-        <div class="text-muted text-sm">Total Paid (کل وصول شدہ)</div>
+        <div class="text-muted text-sm">Total Paid</div>
         <div style="font-weight:800;color:var(--neon-green);font-size:1.15rem;margin-top:2px;">+${formatCurrency(p.total_wasooli)}</div>
       </div>
       <div>
-        <div class="text-muted text-sm">Remaining Due (خالص بقایا)</div>
+        <div class="text-muted text-sm">Remaining Due</div>
         <div style="font-weight:800;color:${p.remaining_balance > 0 ? 'var(--neon-red)' : 'var(--neon-green)'};font-size:1.25rem;margin-top:2px;">
           ${formatCurrency(p.remaining_balance)}
         </div>
@@ -540,7 +540,7 @@ async function viewCustomerHistory(profileId) {
             <tr>
               <th style="min-width:130px;">Date & Time</th>
               <th>Type</th>
-              <th style="min-width:240px;">Purchased Items / Bill Breakdown — تفصیلات و سامان</th>
+              <th style="min-width:240px;">Purchased Items / Bill Breakdown</th>
               <th>Amount</th>
               <th>Method / Proof</th>
               <th>Staff / Cashier</th>

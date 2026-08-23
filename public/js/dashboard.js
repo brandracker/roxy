@@ -24,39 +24,39 @@ async function renderDashboard() {
         <div class="stat-card green">
           <div class="stat-icon"><i class="fa-solid fa-circle-check"></i></div>
           <div class="stat-value">${free}</div>
-          <div class="stat-label">Free Tables — خالی ٹیبل</div>
+          <div class="stat-label">Free Tables</div>
           <div class="stat-sub">${occupied} occupied right now</div>
         </div>
         <div class="stat-card red">
           <div class="stat-icon"><i class="fa-solid fa-gamepad"></i></div>
           <div class="stat-value">${occupied}</div>
-          <div class="stat-label">Occupied Tables — مصروف ٹیبل</div>
+          <div class="stat-label">Occupied Tables</div>
           <div class="stat-sub">${totalTables} total tables</div>
         </div>
         <div class="stat-card cyan">
           <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
           <div class="stat-value">${activeMembers}</div>
-          <div class="stat-label">Active Members — فعال ممبر</div>
+          <div class="stat-label">Active Members</div>
           <div class="stat-sub">Current active memberships</div>
         </div>
         <div class="stat-card gold">
           <div class="stat-icon"><i class="fa-solid fa-crown"></i></div>
           <div class="stat-value">Rs.${parseFloat(todayRevenue).toLocaleString()}</div>
-          <div class="stat-label">Today's Revenue — آج کی آمدن</div>
+          <div class="stat-label">Today's Revenue</div>
           <div class="stat-sub">Month: Rs.${parseFloat(monthRevenue).toLocaleString()}</div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title"><i class="fa-solid fa-gamepad" style="color:var(--neon-green);margin-right:6px;"></i> Active Sessions — جاری سیشن</div>
+          <div class="card-title"><i class="fa-solid fa-gamepad" style="color:var(--neon-green);margin-right:6px;"></i> Active Sessions</div>
           <button class="btn btn-primary btn-sm" onclick="navigate('tables')">Manage Tables</button>
         </div>
         <div class="card-body">
           ${activeSessions.length === 0 ? `
             <div class="empty-state">
               <div class="empty-icon"><i class="fa-solid fa-gamepad"></i></div>
-              <p>No active sessions right now — کوئی سیشن جاری نہیں</p>
+              <p>No active sessions right now</p>
             </div>
           ` : `
             <table class="data-table">
@@ -64,8 +64,8 @@ async function renderDashboard() {
                 <tr>
                   <th>Table</th>
                   <th>Player</th>
-                  <th>Started — شروع</th>
-                  <th>Duration — وقت</th>
+                  <th>Started</th>
+                  <th>Duration</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -96,14 +96,14 @@ async function endSessionFromDashboard(tableId, sessionId) {
   const data = await post(`/sessions/end/${sessionId}`);
   if (data?.success) {
     toast(`Session ended — ${data.duration_minutes}min — ${formatCurrency(data.amount_due)} due`, 'success');
-    openModal('<i class="fa-solid fa-money-bill-wave" style="color:var(--neon-gold);margin-right:6px;"></i> Record Payment — ادائیگی', `
+    openModal('<i class="fa-solid fa-money-bill-wave" style="color:var(--neon-gold);margin-right:6px;"></i> Record Payment', `
       <p style="margin-bottom:16px">Session ended. Amount due: <strong style="color:var(--neon-gold);font-size:1.2rem">${formatCurrency(data.amount_due)}</strong></p>
       <div class="form-group">
         <label>Payment Method</label>
         <select id="pmType">
-          <option value="1">Cash — نقد</option>
-          <option value="2">Card — کارڈ</option>
-          <option value="3">Online Transfer — آن لائن</option>
+          <option value="1">Cash</option>
+          <option value="2">Card</option>
+          <option value="3">Online Transfer</option>
         </select>
       </div>
       <div class="form-group">
@@ -131,7 +131,7 @@ async function recordSessionPayment(sessionId, amount) {
     description: 'Table session fee'
   });
   if (data?.success) {
-    toast('Payment recorded! — ادائیگی ریکارڈ ہوگئی', 'success');
+    toast('Payment recorded successfully', 'success');
     closeModal();
     renderDashboard();
   } else {

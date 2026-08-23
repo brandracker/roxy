@@ -229,42 +229,42 @@ function formatTimeBadge(str) {
 // ── Page Router ───────────────────────────────────────────
 const pages = {
   tables: {
-    title: 'Tables Counter — ٹیبل انٹری',
+    title: 'Tables Counter',
     subtitle: '1-click frame entry, double frame & century time calculator',
     render: () => typeof window.renderTables === 'function' && window.renderTables()
   },
   canteen: {
-    title: 'Canteen POS — کینٹین و کولڈ ڈرنکس',
+    title: 'Canteen POS',
     subtitle: 'Sell cigarettes & cold drinks (auto-deducts inventory stock)',
     render: () => typeof window.renderCanteen === 'function' && window.renderCanteen()
   },
   credit: {
-    title: 'Udhaar & Wasooli — ادھار و وصولی',
+    title: 'Udhaar & Wasooli',
     subtitle: 'Customer credit profiles, payments and balance tracker',
     render: () => typeof window.renderCredit === 'function' && window.renderCredit()
   },
   reminders: {
-    title: 'Overdue Reminders — ادھار یاد دہانی',
+    title: 'Overdue Reminders',
     subtitle: 'Customers with pending udhaar past due date (call/contact)',
     render: () => typeof window.renderReminders === 'function' && window.renderReminders()
   },
   inventory: {
-    title: 'Inventory Stock — سامان و انوینٹری',
+    title: 'Inventory Stock',
     subtitle: 'Live stock levels for canteen and club equipment',
     render: () => typeof window.renderInventory === 'function' && window.renderInventory()
   },
   reports: {
-    title: 'Shift & Daily Reports — روزانہ رپورٹ',
+    title: 'Shift & Daily Reports',
     subtitle: 'Play counts, shift totals, and financial breakdown',
     render: () => typeof window.renderReports === 'function' && window.renderReports()
   },
   expenses: {
-    title: 'Club Expenses & Salaries — اخراجات اور تنخواہیں',
+    title: 'Club Expenses & Salaries',
     subtitle: 'Admin only: Daily restock purchases, monthly bills, and staff salaries',
     render: () => typeof window.renderExpenses === 'function' && window.renderExpenses()
   },
   users: {
-    title: 'Staff Accounts — عملہ اکاؤنٹس',
+    title: 'Staff Accounts',
     subtitle: 'Admin only: Manage staff logins and access',
     render: () => typeof window.renderUsers === 'function' && window.renderUsers()
   }

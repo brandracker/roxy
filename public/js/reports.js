@@ -291,7 +291,7 @@ async function renderAdminAnalytics(dateStr) {
           <!-- Title & Date Status -->
           <div>
             <h2 style="font-size:1.35rem;font-weight:900;color:var(--neon-gold);margin:0;display:flex;align-items:center;gap:8px;">
-              <span><i class="fa-solid fa-chart-line" style="margin-right:6px;"></i> Detailed Daily & Financial Report — تفصیلی رپورٹ</span>
+              <span><i class="fa-solid fa-chart-line" style="margin-right:6px;"></i> Detailed Daily & Financial Report</span>
             </h2>
             <div style="font-size:0.85rem;color:var(--text-muted);margin-top:3px;">
               Report Date: <strong style="color:var(--neon-cyan);font-weight:800;">${formatDate(dateStr)}</strong> · Roxy Snooker Club
@@ -305,9 +305,9 @@ async function renderAdminAnalytics(dateStr) {
             <div style="display:flex;align-items:center;gap:6px;background:var(--bg-input);padding:5px 10px;border-radius:8px;border:1px solid var(--border);">
               <i class="fa-solid fa-calendar-days" style="color:var(--neon-cyan);font-size:0.9rem;"></i>
               <select id="reportQuickDateSelect" onchange="handleQuickDateDropdown(this.value)" style="background:transparent;border:none;color:var(--text-primary);font-size:0.85rem;font-weight:700;cursor:pointer;outline:none;">
-                <option value="today" ${isToday ? 'selected' : ''}>Today (آج)</option>
-                <option value="yesterday">Yesterday (گزشتہ کل)</option>
-                <option value="custom" ${!isToday ? 'selected' : ''}>Pick Date (کیلنڈر)</option>
+                <option value="today" ${isToday ? 'selected' : ''}>Today</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="custom" ${!isToday ? 'selected' : ''}>Pick Date</option>
               </select>
               <input type="date" id="adminReportDate" value="${dateStr}" onchange="changeReportDate(this.value)" style="padding:2px 6px;font-size:0.85rem;border-radius:6px;background:rgba(255,255,255,0.06);color:var(--text-primary);border:1px solid var(--border);cursor:pointer;">
             </div>
@@ -351,43 +351,43 @@ async function renderAdminAnalytics(dateStr) {
         <div class="stat-card gold">
           <div class="stat-icon"><i class="fa-solid fa-crown"></i></div>
           <div class="stat-value">${formatCurrency(todaySummary.gross_revenue)}</div>
-          <div class="stat-label">Daily Gross Revenue — کل وصولی</div>
+          <div class="stat-label">Daily Gross Revenue</div>
           <div class="stat-sub">Tables (${formatCurrency(todaySummary.table_revenue || 0)}) + Canteen (${formatCurrency(todaySummary.canteen_revenue || 0)}) + Wasooli (+${formatCurrency(todaySummary.wasooli_revenue || 0)})</div>
         </div>
         <div class="stat-card cyan">
           <div class="stat-icon"><i class="fa-solid fa-gamepad"></i></div>
           <div class="stat-value">${formatCurrency(todaySummary.table_revenue)}</div>
-          <div class="stat-label">Tables Net Revenue — ٹیبل خالص آمدن</div>
+          <div class="stat-label">Tables Net Revenue</div>
           <div class="stat-sub">Billed: ${formatCurrency(todaySummary.table_revenue_billed || todaySummary.table_revenue)} | Udhaar: -${formatCurrency(todaySummary.table_udhaar || 0)}</div>
         </div>
         <div class="stat-card purple">
           <div class="stat-icon"><i class="fa-solid fa-mug-hot"></i></div>
           <div class="stat-value">${formatCurrency(todaySummary.canteen_revenue)}</div>
-          <div class="stat-label">Canteen Net Revenue — کینٹین خالص آمدن</div>
+          <div class="stat-label">Canteen Net Revenue</div>
           <div class="stat-sub">Billed: ${formatCurrency(todaySummary.canteen_revenue_billed || todaySummary.canteen_revenue)} | Udhaar: -${formatCurrency(todaySummary.canteen_udhaar || 0)}</div>
         </div>
         <div class="stat-card green">
           <div class="stat-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
           <div class="stat-value">${formatCurrency(todaySummary.wasooli_revenue || todaySummary.wasooli_collected || 0)}</div>
-          <div class="stat-label">Wasooli Recovery — ادھار وصولی</div>
+          <div class="stat-label">Wasooli Recovery</div>
           <div class="stat-sub">${detailedWasooli.length} credit recoveries recorded</div>
         </div>
         <div class="stat-card green">
           <div class="stat-icon"><i class="fa-solid fa-money-bill-wave"></i></div>
           <div class="stat-value">${formatCurrency(todaySummary.cash_collected)}</div>
-          <div class="stat-label">Cash in Hand — نقد وصولی</div>
+          <div class="stat-label">Cash in Hand</div>
           <div class="stat-sub">Physical drawer cash (Tables + Canteen + Wasooli)</div>
         </div>
         <div class="stat-card purple">
           <div class="stat-icon"><i class="fa-solid fa-mobile-screen"></i></div>
           <div class="stat-value">${formatCurrency(todaySummary.online_collected)}</div>
-          <div class="stat-label">Online Transfers — آن لائن</div>
+          <div class="stat-label">Online Transfers</div>
           <div class="stat-sub">Digital payments (Bank / JazzCash / EasyPaisa)</div>
         </div>
         <div class="stat-card red">
           <div class="stat-icon"><i class="fa-solid fa-book-bookmark"></i></div>
           <div class="stat-value">${formatCurrency(todaySummary.udhaar_issued)}</div>
-          <div class="stat-label">New Udhaar Granted — نیا ادھار</div>
+          <div class="stat-label">New Udhaar Granted</div>
           <div class="stat-sub">Unpaid balances recorded today</div>
         </div>
       </div>
@@ -423,7 +423,7 @@ async function renderAdminAnalytics(dateStr) {
         <div class="card mb-6">
           <div class="card-header">
             <div class="card-title">
-              <span><i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:6px;"></i> Per-Table Financial Performance — ہر ٹیبل کی کارکردگی</span>
+              <span><i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:6px;"></i> Per-Table Financial Performance</span>
             </div>
           </div>
           <div class="card-body" style="padding:0">
@@ -471,7 +471,7 @@ async function renderAdminAnalytics(dateStr) {
         <div class="card mb-6">
           <div class="card-header">
             <div class="card-title">
-              <span><i class="fa-solid fa-scale-balanced" style="color:var(--neon-gold);margin-right:6px;"></i> Shift Performance & Cash Handover — شفٹ موازنہ و کیش ہینڈ اوور</span>
+              <span><i class="fa-solid fa-scale-balanced" style="color:var(--neon-gold);margin-right:6px;"></i> Shift Performance & Cash Handover</span>
             </div>
           </div>
           <div class="card-body">
@@ -729,7 +729,7 @@ async function renderAdminAnalytics(dateStr) {
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th style="min-width:140px;">Exact Timestamp — وقت</th>
+                    <th style="min-width:140px;">Exact Timestamp</th>
                     <th>Table(s)</th>
                     <th>Customer / Match</th>
                     <th>Plays & Exact Century Interval</th>
@@ -813,7 +813,7 @@ async function renderAdminAnalytics(dateStr) {
             <table class="data-table">
               <thead>
                 <tr>
-                  <th style="min-width:140px;">Exact Timestamp — وقت</th>
+                  <th style="min-width:140px;">Exact Timestamp</th>
                   <th>Item</th>
                   <th>Rate & Qty</th>
                   <th>Customer / Tab</th>
@@ -863,7 +863,7 @@ async function renderAdminAnalytics(dateStr) {
         <div class="card">
           <div class="card-header" style="justify-content:space-between;align-items:center;">
             <div class="card-title">
-              <span><i class="fa-solid fa-hand-holding-dollar" style="color:var(--neon-green);margin-right:6px;"></i> Daily Wasooli (Credit Recovery) Transactions — وصولی لاگ (${detailedWasooli.length})</span>
+              <span><i class="fa-solid fa-hand-holding-dollar" style="color:var(--neon-green);margin-right:6px;"></i> Daily Wasooli (Credit Recovery) Transactions (${detailedWasooli.length})</span>
             </div>
             <button class="btn btn-success btn-sm" onclick="openWasooliModal()"><i class="fa-solid fa-plus" style="margin-right:4px;"></i> New Wasooli</button>
           </div>
@@ -881,7 +881,7 @@ async function renderAdminAnalytics(dateStr) {
             <table class="data-table">
               <thead>
                 <tr>
-                  <th style="min-width:140px;">Exact Timestamp — وقت</th>
+                  <th style="min-width:140px;">Exact Timestamp</th>
                   <th>Customer Profile</th>
                   <th>Phone</th>
                   <th>Remaining Due</th>
@@ -974,7 +974,7 @@ async function renderAdminAnalytics(dateStr) {
                 <div class="stat-value" style="color:${pnl.net_profit >= 0 ? 'var(--neon-green)' : 'var(--neon-red)'}">
                   ${formatCurrency(pnl.net_profit)}
                 </div>
-                <div class="stat-label">Net Club Profit (صاف منافع)</div>
+                <div class="stat-label">Net Club Profit</div>
                 <div class="stat-sub">Total gross income minus all operating costs</div>
               </div>
             </div>
@@ -987,7 +987,7 @@ async function renderAdminAnalytics(dateStr) {
         <div class="card mb-6">
           <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div class="card-title">
-              <span><i class="fa-solid fa-shield-halved" style="color:var(--neon-gold);margin-right:6px;"></i> Staff Activity & Audit Trail — عملہ کی سرگرمیاں و تبدیلیاں</span>
+              <span><i class="fa-solid fa-shield-halved" style="color:var(--neon-gold);margin-right:6px;"></i> Staff Activity & Audit Trail</span>
             </div>
             <button class="btn btn-ghost btn-sm" onclick="loadAuditLog()" style="color:var(--neon-cyan);padding:4px 10px;">
               <i class="fa-solid fa-rotate-right" style="margin-right:4px;"></i> Refresh Log
@@ -1027,7 +1027,7 @@ async function loadAuditLog() {
             <th style="min-width:140px;">Timestamp</th>
             <th>Staff / User</th>
             <th>Action Type</th>
-            <th style="min-width:280px;">Activity Details (کیا تبدیلی کی گئی)</th>
+            <th style="min-width:280px;">Activity Details</th>
           </tr>
         </thead>
         <tbody>

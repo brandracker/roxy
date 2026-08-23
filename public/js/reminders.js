@@ -16,7 +16,7 @@ async function renderReminders() {
           <span style="font-size:1.8rem;color:var(--neon-red);"><i class="fa-solid fa-bell"></i></span>
           <div>
             <h3 style="font-size:1.15rem;font-weight:800;color:var(--neon-red);">
-              ${reminders.length} Overdue Udhaar Accounts — تاخیر شدہ ادھار
+              ${reminders.length} Overdue Udhaar Accounts
             </h3>
             <p class="text-sm" style="color:var(--text-secondary);">
               Please call or contact these customers to collect payment.
@@ -28,14 +28,14 @@ async function renderReminders() {
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title"><i class="fa-solid fa-phone-volume" style="color:var(--neon-gold);margin-right:6px;"></i> Overdue Contact List — رابطہ لسٹ</div>
+          <div class="card-title"><i class="fa-solid fa-phone-volume" style="color:var(--neon-gold);margin-right:6px;"></i> Overdue Contact List</div>
         </div>
         <div class="card-body" style="padding:0">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Customer Name — نام</th>
-                <th>Phone Number — فون</th>
+                <th>Customer Name</th>
+                <th>Phone Number</th>
                 <th>Promised Due Date</th>
                 <th>Days Overdue</th>
                 <th>Remaining Due Amount</th>

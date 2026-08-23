@@ -22,24 +22,24 @@ async function renderPayments() {
           <div class="stat-card gold">
             <div class="stat-icon"><i class="fa-solid fa-calendar-day"></i></div>
             <div class="stat-value">Rs.${parseFloat(summary.today).toLocaleString()}</div>
-            <div class="stat-label">Today — آج</div>
+            <div class="stat-label">Today</div>
           </div>
           <div class="stat-card cyan">
             <div class="stat-icon"><i class="fa-solid fa-calendar-week"></i></div>
             <div class="stat-value">Rs.${parseFloat(summary.week).toLocaleString()}</div>
-            <div class="stat-label">This Week — اس ہفتے</div>
+            <div class="stat-label">This Week</div>
           </div>
           <div class="stat-card green">
             <div class="stat-icon"><i class="fa-solid fa-calendar-days"></i></div>
             <div class="stat-value">Rs.${parseFloat(summary.month).toLocaleString()}</div>
-            <div class="stat-label">This Month — اس ماہ</div>
+            <div class="stat-label">This Month</div>
           </div>
         </div>
       ` : ''}
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title"><i class="fa-solid fa-money-bill-wave" style="color:var(--neon-gold);margin-right:6px;"></i> Today's Payments — آج کی ادائیگی</div>
+          <div class="card-title"><i class="fa-solid fa-money-bill-wave" style="color:var(--neon-gold);margin-right:6px;"></i> Today's Payments</div>
           <div class="flex gap-2">
             <input type="date" id="payDateFilter" value="${today}" onchange="loadPayments()" style="width:auto">
             <select id="payCatFilter" onchange="loadPayments()" style="width:auto">
@@ -116,10 +116,10 @@ async function showAddPaymentModal() {
   const types   = typesRes.data   || [];
   const members = membersRes.data || [];
 
-  openModal('<i class="fa-solid fa-money-bill-wave" style="color:var(--neon-gold);margin-right:6px;"></i> Record Payment — ادائیگی', `
+  openModal('<i class="fa-solid fa-money-bill-wave" style="color:var(--neon-gold);margin-right:6px;"></i> Record Payment', `
     <div class="form-row">
       <div class="form-group">
-        <label>Category — قسم *</label>
+        <label>Category *</label>
         <select id="pCat">
           <option value="session">Table Session</option>
           <option value="membership">Membership Fee</option>

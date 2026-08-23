@@ -20,7 +20,7 @@ async function renderCanteen(selectedDate = null, selectedShift = 'all', selecte
   const dateVal = selectedDate || currentCanteenFilters.date || new Date().toISOString().split('T')[0];
 
   document.getElementById('pageActions').innerHTML = `
-    <button class="btn btn-primary btn-sm" onclick="openRestockModal()"><i class="fa-solid fa-boxes-packing" style="margin-right:4px;"></i> Restock / سامان شامل کریں</button>
+    <button class="btn btn-primary btn-sm" onclick="openRestockModal()"><i class="fa-solid fa-boxes-packing" style="margin-right:4px;"></i> Restock Inventory</button>
   `;
 
   try {
@@ -43,7 +43,7 @@ async function renderCanteen(selectedDate = null, selectedShift = 'all', selecte
       <!-- Category 1: Cigarettes -->
       <div style="margin-bottom:24px;">
         <h2 style="font-size:1.15rem;font-weight:800;color:var(--neon-gold);margin-bottom:14px;display:flex;align-items:center;gap:8px;">
-          <span><i class="fa-solid fa-smoking" style="margin-right:6px;"></i> Cigarettes — سگریٹ</span>
+          <span><i class="fa-solid fa-smoking" style="margin-right:6px;"></i> Cigarettes</span>
         </h2>
         <div class="canteen-grid">
           ${cigarettes.map(p => renderCanteenCard(p, user)).join('')}
@@ -53,7 +53,7 @@ async function renderCanteen(selectedDate = null, selectedShift = 'all', selecte
       <!-- Category 2: Cold Drinks -->
       <div style="margin-bottom:28px;">
         <h2 style="font-size:1.15rem;font-weight:800;color:var(--neon-cyan);margin-bottom:14px;display:flex;align-items:center;gap:8px;">
-          <span><i class="fa-solid fa-bottle-water" style="margin-right:6px;"></i> Cold Drinks & Water — کولڈ ڈرنکس و پانی</span>
+          <span><i class="fa-solid fa-bottle-water" style="margin-right:6px;"></i> Cold Drinks & Water</span>
         </h2>
         <div class="canteen-grid">
           ${drinks.map(p => renderCanteenCard(p, user)).join('')}
@@ -64,7 +64,7 @@ async function renderCanteen(selectedDate = null, selectedShift = 'all', selecte
       <div class="card">
         <div class="card-header" style="flex-wrap:wrap;gap:10px;">
           <div class="card-title">
-            <span><i class="fa-solid fa-cart-shopping" style="color:var(--neon-cyan);margin-right:6px;"></i> Canteen Sales History — کینٹین فروخت لاگ (${sales.length})</span>
+            <span><i class="fa-solid fa-cart-shopping" style="color:var(--neon-cyan);margin-right:6px;"></i> Canteen Sales History (${sales.length})</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <input type="date" id="canteenFilterDate" value="${selectedDate || new Date().toISOString().split('T')[0]}" onchange="filterCanteenSales()" style="padding:4px 8px;font-size:0.85rem;border-radius:6px;background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border);">
@@ -97,8 +97,8 @@ async function renderCanteen(selectedDate = null, selectedShift = 'all', selecte
           <table class="data-table">
             <thead>
               <tr>
-                <th style="min-width:140px;">Exact Time — وقت</th>
-                <th>Item — سامان</th>
+                <th style="min-width:140px;">Exact Time</th>
+                <th>Item</th>
                 <th>Rate & Qty</th>
                 <th>Customer / Tab</th>
                 <th>Payment</th>
@@ -167,7 +167,6 @@ function renderCanteenCard(p, user) {
       <div>
         <div class="canteen-icon" style="margin-bottom:8px;">${icon}</div>
         <div class="canteen-name">${p.name}</div>
-        ${p.name_ur ? `<div class="urdu" style="font-size:0.82rem;color:var(--text-secondary);">${p.name_ur}</div>` : ''}
         <div class="canteen-price">${formatCurrency(p.sell_price)}</div>
         
         <div class="canteen-stock-pill ${isOut ? 'low' : (isLow ? 'low' : '')}">
@@ -182,7 +181,7 @@ function renderCanteenCard(p, user) {
       </div>
 
       <button class="btn btn-primary btn-full ${isOut ? 'disabled' : ''}" ${isOut ? 'disabled' : ''} onclick="openSellModal(${p.id})">
-        ${isOut ? 'Out of Stock' : '<i class="fa-solid fa-bolt" style="margin-right:4px;"></i> Quick Sell (فروخت)'}
+        ${isOut ? 'Out of Stock' : '<i class="fa-solid fa-bolt" style="margin-right:4px;"></i> Quick Sell'}
       </button>
     </div>
   `;
@@ -199,13 +198,13 @@ async function openSellModal(itemId) {
 
   openModal(`<i class="fa-solid fa-cart-shopping" style="color:var(--neon-cyan);margin-right:6px;"></i> Sell — ${item.name}`, `
     <div style="text-align:center;padding:6px 0 16px;">
-      <div style="font-size:1.1rem;color:var(--text-secondary);">${item.name} (${item.name_ur || ''})</div>
+      <div style="font-size:1.1rem;color:var(--text-secondary);">${item.name}</div>
       <div style="font-size:1.8rem;font-weight:800;color:var(--neon-gold);margin:4px 0;" id="sellTotalDisplay">${formatCurrency(item.sell_price)}</div>
       <div class="text-muted text-sm">Available in stock: <strong style="color:var(--neon-cyan)">${item.stock_quantity} ${item.unit}</strong></div>
     </div>
 
     <div class="form-group">
-      <label>Quantity to Sell — تعداد</label>
+      <label>Quantity to Sell</label>
       <div class="flex gap-2">
         <input type="number" id="sellQty" value="1" min="1" max="${item.stock_quantity}" oninput="calcSellTotal(${item.sell_price})" style="font-size:1.2rem;font-weight:700;text-align:center;">
         <button type="button" class="btn btn-outline" onclick="setSellQty(1, ${item.sell_price})">1</button>
@@ -215,7 +214,7 @@ async function openSellModal(itemId) {
     </div>
 
     <!-- Payment Tabs -->
-    <label>Payment Method — ادائیگی</label>
+    <label>Payment Method</label>
     <div class="payment-methods-tabs">
       <div class="pm-tab active" id="pmTabCash" onclick="selectPaymentMethod('cash')"><i class="fa-solid fa-money-bill-wave" style="margin-right:4px;"></i> Cash</div>
       <div class="pm-tab" id="pmTabOnline" onclick="selectPaymentMethod('online')"><i class="fa-solid fa-mobile-screen" style="margin-right:4px;"></i> Online</div>
@@ -379,7 +378,7 @@ async function submitCanteenSell(itemId) {
 
 // ── Restock Modal ──────────────────────────────────────────
 async function openRestockModal() {
-  openModal(`<i class="fa-solid fa-boxes-packing" style="color:var(--neon-gold);margin-right:6px;"></i> Restock Canteen Items — سامان شامل کریں`, `
+  openModal(`<i class="fa-solid fa-boxes-packing" style="color:var(--neon-gold);margin-right:6px;"></i> Restock Canteen Items`, `
     <div class="form-group">
       <label>Select Item to Restock *</label>
       <select id="restockItemId" onchange="autoFillRestockCost()">
@@ -398,7 +397,7 @@ async function openRestockModal() {
         <input type="number" id="restockQty" placeholder="e.g. 20 (1 pack)" min="1">
       </div>
       <div class="form-group">
-        <label>Cost Paid (Rs.) — خرچہ</label>
+        <label>Cost Paid (Rs.)</label>
         <input type="number" id="restockCost" placeholder="e.g. 250" min="0">
       </div>
     </div>

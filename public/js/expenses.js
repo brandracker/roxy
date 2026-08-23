@@ -10,7 +10,7 @@ async function renderExpenses() {
   }
 
   document.getElementById('pageActions').innerHTML = `
-    <button class="btn btn-primary btn-sm" onclick="openAddExpenseModal()"><i class="fa-solid fa-plus" style="margin-right:4px;"></i> Add Expense (خرچہ درج کریں)</button>
+    <button class="btn btn-primary btn-sm" onclick="openAddExpenseModal()"><i class="fa-solid fa-plus" style="margin-right:4px;"></i> Add Expense</button>
   `;
 
   const currentMonth = new Date().toISOString().slice(0, 7);
@@ -47,7 +47,7 @@ async function renderExpenses() {
       <div class="card mb-6">
         <div class="card-header">
           <div class="card-title">
-            <span><i class="fa-solid fa-users-gear" style="color:var(--neon-gold);margin-right:6px;"></i> Staff Monthly Salaries (Admin Only) — عملہ تنخواہیں</span>
+            <span><i class="fa-solid fa-users-gear" style="color:var(--neon-gold);margin-right:6px;"></i> Staff Monthly Salaries (Admin Only)</span>
           </div>
         </div>
         <div class="card-body" style="padding:0">
@@ -93,7 +93,7 @@ async function renderExpenses() {
       <!-- Expenses Log Section -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title"><i class="fa-solid fa-list-check" style="color:var(--neon-cyan);margin-right:6px;"></i> Monthly Expenses Log — اخراجات لسٹ</div>
+          <div class="card-title"><i class="fa-solid fa-list-check" style="color:var(--neon-cyan);margin-right:6px;"></i> Monthly Expenses Log</div>
           <div class="flex gap-2">
             <input type="month" id="expMonthFilter" value="${currentMonth}" onchange="filterExpensesMonth(this.value)" style="width:auto">
           </div>
@@ -153,16 +153,16 @@ async function filterExpensesMonth(monthVal) {
 function openAddExpenseModal() {
   const currentMonth = new Date().toISOString().slice(0, 7);
 
-  openModal(`<i class="fa-solid fa-wallet" style="color:var(--neon-gold);margin-right:6px;"></i> Add Club Expense (خرچہ درج کریں)`, `
+  openModal(`<i class="fa-solid fa-wallet" style="color:var(--neon-gold);margin-right:6px;"></i> Add Club Expense`, `
     <div class="form-group">
-      <label>Expense Category — قسم *</label>
+      <label>Expense Category *</label>
       <select id="newExpCategory">
-        <option value="electricity">Electricity Bill (بجلی کا بل)</option>
-        <option value="rent">Club Rent (کرایہ)</option>
-        <option value="supplies">Cleaning & Supplies (سامان و صفائی)</option>
-        <option value="equipment">Snooker Equipment (کیو، گیند، چاک)</option>
-        <option value="daily_restock">Canteen Restock (کینٹین خریداری)</option>
-        <option value="other">Other Expense (دیگر)</option>
+        <option value="electricity">Electricity Bill</option>
+        <option value="rent">Club Rent</option>
+        <option value="supplies">Cleaning & Supplies</option>
+        <option value="equipment">Snooker Equipment (Cues, Balls, Chalk)</option>
+        <option value="daily_restock">Canteen Restock</option>
+        <option value="other">Other Expense</option>
       </select>
     </div>
 

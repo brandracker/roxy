@@ -23,7 +23,7 @@ async function renderInventory() {
         <div style="background:#1f1212;border:1px solid #4a1c1c;border-radius:var(--radius-lg);padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
           <div class="flex items-center gap-2">
             <span style="font-size:1.3rem;color:var(--neon-red);"><i class="fa-solid fa-triangle-exclamation"></i></span>
-            <span><strong style="color:var(--neon-red)">${lowStockItems.length} items</strong> are below low stock alert! — کم سٹاک انتباہ</span>
+            <span><strong style="color:var(--neon-red)">${lowStockItems.length} items</strong> are below low stock alert!</span>
           </div>
           <span class="text-sm" style="color:var(--text-muted)">Please restock from wholesale dealer</span>
         </div>
@@ -31,7 +31,7 @@ async function renderInventory() {
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title"><i class="fa-solid fa-boxes-stacked" style="color:var(--neon-cyan);margin-right:6px;"></i> Club Inventory & Canteen Stock — سٹاک لسٹ</div>
+          <div class="card-title"><i class="fa-solid fa-boxes-stacked" style="color:var(--neon-cyan);margin-right:6px;"></i> Club Inventory & Canteen Stock</div>
           <span class="text-sm text-muted">
             ${user?.role === 'admin' ? '<i class="fa-solid fa-crown" style="color:var(--neon-gold);margin-right:3px;"></i> Admin Mode: Full Manage & Cost View' : '<i class="fa-solid fa-eye" style="margin-right:3px;"></i> Staff Mode: View-Only'}
           </span>
@@ -41,7 +41,7 @@ async function renderInventory() {
             <thead>
               <tr>
                 <th>#</th>
-                <th>Item Name — نام</th>
+                <th>Item Name</th>
                 <th>Category</th>
                 <th>Selling Price</th>
                 ${user?.role === 'admin' ? '<th>Cost (Buy Price)</th><th>Unit Profit</th>' : ''}
@@ -60,7 +60,6 @@ async function renderInventory() {
                     <td>${i + 1}</td>
                     <td>
                       <div><strong>${item.name}</strong></div>
-                      ${item.name_ur ? `<div class="urdu text-sm" style="color:var(--text-muted)">${item.name_ur}</div>` : ''}
                     </td>
                     <td><span class="badge ${item.category === 'cigarettes' ? 'badge-warning' : 'badge-info'}">${item.category}</span></td>
                     <td><strong style="color:var(--neon-gold)">${formatCurrency(item.sell_price)}</strong></td>

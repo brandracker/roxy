@@ -33,10 +33,10 @@ async function renderMembers() {
             <thead>
               <tr>
                 <th>#</th>
-                <th>Name — نام</th>
-                <th>Phone — فون</th>
+                <th>Name</th>
+                <th>Phone</th>
                 <th>Membership</th>
-                <th>Expires — ختم</th>
+                <th>Expires</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -94,7 +94,7 @@ async function showAddMemberModal() {
   const typesRes = await get('/members/types');
   const types = typesRes.data || [];
 
-  openModal('<i class="fa-solid fa-user-plus" style="color:var(--neon-cyan);margin-right:6px;"></i> Register New Member — نیا ممبر', `
+  openModal('<i class="fa-solid fa-user-plus" style="color:var(--neon-cyan);margin-right:6px;"></i> Register New Member', `
     <div class="form-row">
       <div class="form-group">
         <label>Full Name *</label>
@@ -180,7 +180,7 @@ async function viewMember(id) {
       </div>
     </div>
     <div class="section-divider"></div>
-    <div class="card-title mb-4">Payment History — ادائیگی کی تاریخ</div>
+    <div class="card-title mb-4">Payment History</div>
     ${m.payments?.length ? `
       <table class="data-table">
         <thead><tr><th>Date</th><th>Category</th><th>Amount</th></tr></thead>
