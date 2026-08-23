@@ -52,18 +52,31 @@ app.get('/api/health', (req, res) => {
 
 app.get('/api/d1-diag', async (req, res) => {
   try {
-    const db = require('./db/client');
-    const qRes = await db.query('SELECT 1 as connected');
-    res.json({ success: true, qRes });
-  } catch(err) {
-    res.json({
-      success: false,
-      err: err.message,
-      account_id_length: process.env.CLOUDFLARE_ACCOUNT_ID ? process.env.CLOUDFLARE_ACCOUNT_ID.length : 0,
-      database_id_length: process.env.CLOUDFLARE_DATABASE_ID ? process.env.CLOUDFLARE_DATABASE_ID.length : 0,
-      token_length: process.env.CLOUDFLARE_API_TOKEN ? process.env.CLOUDFLARE_API_TOKEN.length : 0,
-      token_prefix: process.env.CLOUDFLARE_API_TOKEN ? process.env.CLOUDFLARE_API_TOKEN.substring(0, 6) : null
+    const acc = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+    const tok = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
+    const dbId = (process.env.CLOUDFLARE_DATABASE_ID || '').trim();
+    const url = `https://api.cloudflare.com/client/v4/accounts/${acc}/d1/database/${dbId}/query`;
+    
+    const cfRes = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${tok}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ sql: 'SELECT 1 as connected', params: [] })
     });
+    
+    const cfText = await cfRes.text();
+    res.json({
+      success: cfRes.ok,
+      status: cfRes.status,
+      acc,
+      dbId,
+      tok_prefix: tok.substring(0, 10),
+      cfResponse: cfText
+    });
+  } catch(err) {
+    res.json({ success: false, error: err.message });
   }
 });
 
