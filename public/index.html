@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Roxy Snooker Club — Management System</title>
   <meta name="description" content="Roxy Snooker Club Management & Inventory System — Owner: Bilal Ahmad">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Roxy Snooker">
   <link rel="manifest" href="/manifest.json">
-  <link rel="apple-touch-icon" href="/img/logo.jpg">
+  <link rel="apple-touch-icon" href="/assets/roxy_logo.jpg">
   <!-- FontAwesome 6 Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=35.0">
+  <link rel="stylesheet" href="/css/style.css?v=43.0">
 </head>
 <body>
 
@@ -24,7 +24,7 @@
 <div class="login-page" id="loginPage">
   <div class="login-box">
     <div class="login-logo" style="text-align:center;margin-bottom:20px;">
-      <img src="/assets/roxy_logo.jpg" alt="Roxy Snooker Club" style="max-width:240px;width:100%;height:auto;border-radius:14px;box-shadow:0 8px 30px rgba(0,229,255,0.25);border:1px solid rgba(0,229,255,0.3);margin-bottom:12px;object-fit:cover;">
+      <img src="/assets/roxy_logo.jpg" alt="Roxy Snooker Club" style="max-width:240px;width:100%;height:auto;border-radius:14px;box-shadow:var(--shadow-lg);border:1px solid var(--border);margin-bottom:12px;object-fit:cover;">
       <h1 style="font-size:1.4rem;font-weight:800;letter-spacing:0.5px;color:var(--text-primary);">Roxy Snooker Club</h1>
       <p style="font-size:0.85rem;color:var(--text-muted);margin-top:2px;">Management & Point of Sale System</p>
     </div>
@@ -45,7 +45,7 @@
         <label for="password"><i class="fa-solid fa-key" style="margin-right:4px;color:var(--neon-gold);"></i> Password</label>
         <input type="password" id="password" placeholder="Enter password" autocomplete="current-password" required>
       </div>
-      <div id="loginError" class="hidden" style="color:var(--neon-red);font-size:0.85rem;margin-bottom:14px;padding:10px;background:rgba(255,68,68,0.1);border-radius:8px;border:1px solid rgba(255,68,68,0.2);">
+      <div id="loginError" class="hidden" style="color:var(--neon-red);font-size:0.85rem;margin-bottom:14px;padding:10px;background:rgba(248,113,113,0.1);border-radius:8px;border:1px solid rgba(248,113,113,0.25);">
       </div>
       <button type="submit" class="btn btn-primary btn-full btn-lg" id="loginBtn" style="font-weight:800;">
         <span id="loginBtnText"><i class="fa-solid fa-right-to-bracket" style="margin-right:6px;"></i> Sign In</span>
@@ -67,7 +67,7 @@
     <div class="sidebar-header" style="padding:14px 16px;">
       <div class="sidebar-logo" style="display:flex;align-items:center;justify-content:space-between;width:100%;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <img src="/assets/roxy_logo.jpg" alt="Roxy Snooker Club" style="width:44px;height:44px;border-radius:10px;object-fit:cover;border:2px solid var(--neon-cyan);box-shadow:0 0 12px rgba(2,132,199,0.25);">
+          <img src="/assets/roxy_logo.jpg" alt="Roxy Snooker Club" style="width:44px;height:44px;border-radius:10px;object-fit:cover;border:2px solid var(--neon-cyan);box-shadow:var(--shadow);">
           <div class="logo-text">
             <h2 style="font-size:1.1rem;font-weight:800;letter-spacing:0.5px;">Roxy Snooker</h2>
             <span style="font-size:0.75rem;color:var(--neon-cyan);font-weight:600;">Club Management</span>
@@ -158,7 +158,7 @@
         </div>
       </div>
       <div class="header-right">
-        <button id="themeToggleBtn" onclick="toggleTheme()" class="btn btn-outline btn-sm" title="Toggle Theme" style="border-radius:20px;padding:6px 12px;font-size:0.8rem;gap:6px;">
+        <button id="themeToggleBtn" onclick="toggleTheme()" class="btn btn-outline btn-sm" title="Toggle Light / Dark Mode" style="border-radius:20px;padding:6px 12px;font-size:0.8rem;gap:6px;">
           <i class="fa-solid fa-moon" id="themeToggleIcon"></i> <span id="themeToggleText">Dark Mode</span>
         </button>
         <div class="page-actions-wrap" id="pageActions"></div>
@@ -197,17 +197,17 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <!-- Client Scripts -->
-<script src="/js/sync.js?v=42.0"></script>
-<script src="/js/app.js?v=42.0"></script>
-<script src="/js/auth.js?v=42.0"></script>
-<script src="/js/tables.js?v=42.0"></script>
-<script src="/js/canteen.js?v=42.0"></script>
-<script src="/js/credit.js?v=42.0"></script>
-<script src="/js/reminders.js?v=42.0"></script>
-<script src="/js/inventory.js?v=42.0"></script>
-<script src="/js/reports.js?v=42.0"></script>
-<script src="/js/expenses.js?v=42.0"></script>
-<script src="/js/users.js?v=42.0"></script>
+<script src="/js/sync.js?v=43.0"></script>
+<script src="/js/app.js?v=43.0"></script>
+<script src="/js/auth.js?v=43.0"></script>
+<script src="/js/tables.js?v=43.0"></script>
+<script src="/js/canteen.js?v=43.0"></script>
+<script src="/js/credit.js?v=43.0"></script>
+<script src="/js/reminders.js?v=43.0"></script>
+<script src="/js/inventory.js?v=43.0"></script>
+<script src="/js/reports.js?v=43.0"></script>
+<script src="/js/expenses.js?v=43.0"></script>
+<script src="/js/users.js?v=43.0"></script>
 
 </body>
 </html>

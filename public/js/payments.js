@@ -94,7 +94,7 @@ function renderPaymentRows(payments) {
       <td><strong style="color:var(--neon-gold)">${formatCurrency(p.amount)}</strong></td>
     </tr>
   `).join('') + `
-    <tr style="background:#141414">
+    <tr style="background:var(--bg-input)">
       <td colspan="5" style="text-align:right;font-weight:600;color:var(--text-secondary)">Total</td>
       <td><strong style="color:var(--neon-gold);font-size:1.1rem">${formatCurrency(total)}</strong></td>
     </tr>

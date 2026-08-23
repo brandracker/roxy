@@ -11,7 +11,7 @@ async function renderReminders() {
     const today = new Date();
 
     content.innerHTML = `
-      <div style="background:#1f1212;border:1px solid #4a1c1c;border-radius:var(--radius-lg);padding:18px 24px;margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div style="background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.3);border-radius:var(--radius-lg);padding:18px 24px;margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
         <div class="flex items-center gap-3">
           <span style="font-size:1.8rem;color:var(--neon-red);"><i class="fa-solid fa-bell"></i></span>
           <div>
@@ -55,7 +55,7 @@ async function renderReminders() {
                 const diffDays = Math.floor((today - dueDate) / (1000 * 60 * 60 * 24));
 
                 return `
-                  <tr style="background:#191212">
+                  <tr style="background:rgba(248,113,113,0.04);">
                     <td><strong>${r.full_name}</strong></td>
                     <td>
                       <a href="tel:${r.phone}" class="customer-phone-link" style="font-size:0.95rem;">

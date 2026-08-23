@@ -205,7 +205,7 @@ function renderCreditProfiles(profiles, user) {
               <span>Paid: ${formatCurrency(p.total_wasooli)}</span>
             </div>
 
-            <div style="margin-top:10px;padding:8px;background:#141414;border-radius:8px;font-size:0.8rem;border:1px solid var(--border);">
+            <div style="margin-top:10px;padding:8px;background:var(--bg-input);border-radius:8px;font-size:0.8rem;border:1px solid var(--border);">
               <div style="color:var(--text-secondary)">
                 Due Date: <strong style="color:${isOverdue ? 'var(--neon-red)' : 'var(--neon-cyan)'}">${p.due_date ? formatDate(p.due_date) : 'Not specified'}</strong>
               </div>
@@ -505,7 +505,7 @@ async function viewCustomerHistory(profileId) {
   const txs = res.data.transactions || [];
 
   openModal(`<i class="fa-solid fa-file-lines" style="color:var(--neon-cyan);margin-right:6px;"></i> Customer Ledger — ${p.full_name}`, `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px;background:#141414;border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;margin-bottom:16px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px;background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;margin-bottom:16px;">
       <div>
         <div class="text-muted text-sm">Total Udhaar Taken</div>
         <div style="font-weight:800;color:var(--text-primary);font-size:1.15rem;margin-top:2px;">${formatCurrency(p.total_udhaar)}</div>
@@ -567,7 +567,7 @@ async function viewCustomerHistory(profileId) {
                   <td>
                     <div style="font-size:0.84rem;color:var(--text-primary);line-height:1.4;">
                       ${t.notes ? `
-                        <div style="background:#181818;padding:6px 10px;border-radius:6px;border:1px solid #282828;color:var(--text-primary);">
+                        <div style="background:var(--bg-input);padding:6px 10px;border-radius:6px;border:1px solid var(--border);color:var(--text-primary);">
                           ${t.notes}
                         </div>
                       ` : `<span style="color:var(--text-muted);font-size:0.8rem;">Direct manual entry</span>`}

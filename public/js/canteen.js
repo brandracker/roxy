@@ -234,12 +234,12 @@ async function openSellModal(itemId) {
       <div class="form-group">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <label style="margin:0;">Select Customer Profile</label>
-          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--neon-green);padding:2px 8px;font-size:0.8rem;border:1px solid #282828;" onclick="toggleCanteenQuickCustomer()">
+          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--neon-green);padding:2px 8px;font-size:0.8rem;border:1px solid var(--border);" onclick="toggleCanteenQuickCustomer()">
             <i class="fa-solid fa-user-plus" style="margin-right:4px;"></i> Quick New Customer
           </button>
         </div>
 
-        <div id="canteenQuickCustomerBox" class="hidden" style="background:#141414;border:1px dashed #282828;border-radius:10px;padding:12px;margin-bottom:12px;">
+        <div id="canteenQuickCustomerBox" class="hidden" style="background:var(--bg-input);border:1px dashed var(--border);border-radius:10px;padding:12px;margin-bottom:12px;">
           <div style="font-size:0.85rem;font-weight:700;color:var(--neon-green);margin-bottom:8px;"><i class="fa-solid fa-user-plus" style="margin-right:4px;"></i> Create & Link New Customer</div>
           <div class="form-row" style="margin-bottom:8px;">
             <input type="text" id="canteenQuickCustName" placeholder="Customer Name *" style="padding:6px 10px;font-size:0.85rem;">

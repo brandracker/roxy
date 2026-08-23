@@ -100,7 +100,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
           <option value="yesterday">Yesterday</option>
           <option value="custom" ${!isToday ? 'selected' : ''}>Pick Date</option>
         </select>
-        <input type="date" id="tableFilterDate" value="${dateVal}" onchange="filterTableEntries()" style="padding:2px 6px;font-size:0.85rem;border-radius:6px;background:#181818;color:var(--text-primary);border:1px solid var(--border);cursor:pointer;">
+        <input type="date" id="tableFilterDate" value="${dateVal}" onchange="filterTableEntries()" style="padding:2px 6px;font-size:0.85rem;border-radius:6px;background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border);cursor:pointer;">
       </div>
 
       <!-- 2. Shift Dropdown Selector on Top -->
@@ -192,12 +192,13 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
 
           return `
             <div style="
-              background:#111111;
-              border:1px solid ${isCentury ? 'var(--neon-gold)' : (isLive ? 'var(--neon-cyan)' : '#242424')};
+              background:var(--bg-card);
+              border:1px solid ${isCentury ? 'var(--neon-gold)' : (isLive ? 'var(--neon-cyan)' : 'var(--border)')};
               border-radius:14px;padding:16px 18px;
               transition:all 0.2s ease;
               position:relative;
               overflow:hidden;
+              box-shadow:var(--shadow);
             ">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                 <div style="display:flex;align-items:center;gap:8px;">
@@ -213,7 +214,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                 <span style="font-weight:600;color:var(--text-muted);">Rs.${t.single_frame_rate}/${t.double_frame_rate}</span>
               </div>
               ${isLive ? `
-                <div style="font-size:0.88rem;color:var(--neon-cyan);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px;padding:4px 8px;background:#181818;border-radius:6px;border:1px solid #282828;">
+                <div style="font-size:0.88rem;color:var(--neon-cyan);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px;padding:4px 8px;background:var(--bg-input);border-radius:6px;border:1px solid var(--border);">
                   ${session.match_type === 'vs' ? '<i class="fa-solid fa-crosshairs" style="color:var(--neon-gold);margin-right:4px;"></i>' : '<i class="fa-solid fa-user" style="margin-right:4px;"></i>'} ${session.customer_name}
                 </div>
                 <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">
@@ -263,7 +264,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
 
       <!-- ── ACTIVE SESSIONS LIST ────────────────────────────── -->
       <div class="card" style="margin-bottom:24px;">
-        <div class="card-header" style="background:#0d0d0d;">
+        <div class="card-header">
           <div class="card-title">
             <span><i class="fa-solid fa-circle-play" style="color:var(--neon-green);margin-right:8px;font-size:1.15rem;"></i> Live Active Sessions (${activeSessions.length})</span>
           </div>
@@ -288,10 +289,10 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
               return `
                 <div style="
                   padding:18px 22px;
-                  border-bottom:${idx < activeSessions.length - 1 ? '1px solid #222222' : 'none'};
-                  background:#111111;
+                  border-bottom:${idx < activeSessions.length - 1 ? '1px solid var(--border)' : 'none'};
+                  background:var(--bg-card);
                   transition:all 0.15s ease;
-                " onmouseenter="this.style.background='#161616'" onmouseleave="this.style.background='#111111'">
+                " onmouseenter="this.style.background='var(--bg-card-hover)'" onmouseleave="this.style.background='var(--bg-card)'">
 
                   <!-- Row top: Name + table badges + timer + total -->
                   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
@@ -299,13 +300,13 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                       <div style="font-weight:900;font-size:1.12rem;color:var(--neon-cyan);letter-spacing:0.3px;">
                         ${s.match_type === 'vs' ? '<i class="fa-solid fa-crosshairs" style="color:var(--neon-gold);margin-right:6px;"></i>' : (s.match_type === 'canteen_only' ? '<i class="fa-solid fa-mug-hot" style="color:var(--neon-green);margin-right:6px;"></i>' : (s.is_multi_table ? '<i class="fa-solid fa-users" style="color:var(--neon-cyan);margin-right:6px;"></i>' : '<i class="fa-solid fa-user" style="color:var(--neon-cyan);margin-right:6px;"></i>'))} ${s.customer_name}
                       </div>
-                      <span style="font-size:0.78rem;font-weight:700;background:#181818;border:1px solid #2e2e2e;color:${s.table_ids && s.table_ids.length > 0 ? 'var(--neon-cyan)' : 'var(--neon-green)'};padding:3px 10px;border-radius:20px;">
+                      <span style="font-size:0.78rem;font-weight:700;background:var(--bg-input);border:1px solid var(--border);color:${s.table_ids && s.table_ids.length > 0 ? 'var(--neon-cyan)' : 'var(--neon-green)'};padding:3px 10px;border-radius:20px;">
                         <i class="fa-solid fa-location-dot" style="margin-right:4px;"></i> ${tableLabels}
                       </span>
                       ${anycentury ? `<span class="badge badge-warning" style="animation:pulse 1.2s infinite;font-size:0.72rem;"><i class="fa-solid fa-stopwatch"></i> CENTURY RUNNING</span>` : ''}
                     </div>
                     <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-                      <span style="font-size:0.88rem;color:var(--text-secondary);font-weight:800;background:#181818;padding:4px 10px;border-radius:6px;border:1px solid #282828;"><i class="fa-solid fa-clock" style="margin-right:4px;color:var(--neon-cyan);"></i> ${elapsedMins}m</span>
+                      <span style="font-size:0.88rem;color:var(--text-secondary);font-weight:800;background:var(--bg-input);padding:4px 10px;border-radius:6px;border:1px solid var(--border);"><i class="fa-solid fa-clock" style="margin-right:4px;color:var(--neon-cyan);"></i> ${elapsedMins}m</span>
                       <strong style="color:var(--neon-gold);font-size:1.35rem;font-weight:900;">Rs. ${s.grand_total || 0}</strong>
                     </div>
                   </div>
@@ -319,7 +320,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                         `${iv.minutes}m (${formatTime12h(iv.start_time)} ➔ ${formatTime12h(iv.end_time)})`
                       );
                       return `
-                        <div style="font-size:0.8rem;background:#181818;border:1px solid #262626;border-radius:6px;padding:6px 12px;color:var(--text-secondary);">
+                        <div style="font-size:0.8rem;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;padding:6px 12px;color:var(--text-secondary);">
                           <strong style="color:var(--text-primary);font-weight:800;">${p.table_number}:</strong>
                           ${p.single_frames > 0 ? `<span style="color:var(--text-primary);font-weight:700;"> ${p.single_frames}× Single</span>` : ''}
                           ${p.double_frames > 0 ? `<span style="color:var(--text-primary);font-weight:700;"> · ${p.double_frames}× Double</span>` : ''}
@@ -330,7 +331,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                       `;
                     }).join('')}
                     ${s.canteen_items && s.canteen_items.length > 0 ? `
-                      <div style="font-size:0.8rem;background:#142218;border:1px solid var(--neon-green);border-radius:6px;padding:6px 12px;color:var(--neon-green);font-weight:700;">
+                      <div style="font-size:0.8rem;background:rgba(52, 211, 153, 0.12);border:1px solid rgba(52, 211, 153, 0.35);border-radius:6px;padding:6px 12px;color:var(--neon-green);font-weight:700;">
                         <i class="fa-solid fa-mug-hot" style="margin-right:5px;"></i> ${s.canteen_items.map(i => `${i.quantity}× ${i.name}`).join(', ')}
                       </div>
                     ` : ''}
@@ -452,7 +453,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
           return `
             <!-- Tables Entries Summary Bar -->
             ${combinedActivities.length > 0 ? `
-              <div style="padding:12px 16px;background:#141414;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:0.85rem;">
+              <div style="padding:12px 16px;background:var(--bg-input);border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:0.85rem;">
                 <span>Total Bills: <strong style="color:var(--neon-cyan);">${combinedActivities.length}</strong></span>
                 <span><i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:3px;"></i> Table Plays: <strong style="color:var(--neon-cyan);font-size:1.02rem;">${formatCurrency(tablePlaysTotal)}</strong></span>
                 <span><i class="fa-solid fa-mug-hot" style="color:var(--neon-purple);margin-right:3px;"></i> Canteen: <strong style="color:var(--neon-purple);font-size:1.02rem;">${formatCurrency(canteenItemsTotal)}</strong></span>
@@ -882,7 +883,7 @@ function openStartCenturyOptionsModal(sessionId, tableId, tableName) {
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
   openModal(`<i class="fa-solid fa-stopwatch" style="color:var(--neon-gold);margin-right:6px;"></i> Start Century Stopwatch — ${tableName}`, `
-    <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.88rem;">
+    <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.88rem;">
       Did the Century game just start, or did staff forget to press start earlier?<br>
       <span style="color:var(--neon-gold);font-weight:700;">Choose when the Century match actually began:</span>
     </div>
@@ -916,7 +917,7 @@ function openStartCenturyOptionsModal(sessionId, tableId, tableName) {
     </div>
 
     <!-- Direct Custom Minutes Ago Input -->
-    <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;margin-bottom:12px;">
+    <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;">
       <div style="font-size:0.8rem;font-weight:700;color:var(--neon-gold);margin-bottom:8px;">
         <i class="fa-solid fa-hourglass-start" style="margin-right:4px;"></i> Custom Minutes Ago:
       </div>
@@ -929,7 +930,7 @@ function openStartCenturyOptionsModal(sessionId, tableId, tableName) {
     </div>
 
     <!-- Custom Past Clock Time Picker -->
-    <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;">
+    <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;">
       <div style="font-size:0.8rem;font-weight:700;color:var(--text-secondary);margin-bottom:8px;">
         <i class="fa-solid fa-clock" style="margin-right:4px;"></i> Type / Pick Exact Clock Time:
       </div>
@@ -1062,8 +1063,8 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
             <label style="
               display:flex;flex-direction:column;gap:4px;
               padding:10px 12px;
-              background:${isOcc ? '#1f1212' : (autoCheck ? '#142228' : '#141414')};
-              border:1px solid ${isOcc ? '#4a1c1c' : (autoCheck ? 'var(--neon-cyan)' : '#282828')};
+              background:${isOcc ? 'rgba(248,113,113,0.08)' : (autoCheck ? 'rgba(56,189,248,0.12)' : 'var(--bg-input)')};
+              border:1px solid ${isOcc ? 'rgba(248,113,113,0.3)' : (autoCheck ? 'var(--neon-cyan)' : 'var(--border)')};
               border-radius:10px;
               cursor:${isOcc ? 'not-allowed' : 'pointer'};
               opacity:${isOcc ? '0.45' : '1'};
@@ -1072,7 +1073,7 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
               <input type="checkbox" name="nsmTableCheckbox" value="${t.id}" ${autoCheck ? 'checked' : ''} ${isOcc ? 'disabled' : ''} id="nsm-cb-${t.id}" style="display:none;">
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <strong style="font-size:0.92rem;">${t.table_number}</strong>
-                <span style="font-size:0.68rem;padding:2px 6px;border-radius:10px;font-weight:700;background:${isOcc ? '#2e1212' : '#122e18'};color:${isOcc ? 'var(--neon-red)' : 'var(--neon-green)'};">
+                <span style="font-size:0.68rem;padding:2px 6px;border-radius:10px;font-weight:700;background:${isOcc ? 'rgba(248,113,113,0.15)' : 'rgba(52,211,153,0.15)'};color:${isOcc ? 'var(--neon-red)' : 'var(--neon-green)'};">
                   ${isOcc ? 'BUSY' : 'FREE'}
                 </span>
               </div>
@@ -1110,13 +1111,13 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
     </div>
 
     <!-- ── START CENTURY STOPWATCH OPTION ── -->
-    <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:10px 14px;margin-bottom:14px;">
+    <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:14px;">
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:700;color:var(--neon-gold);font-size:0.9rem;margin:0;">
         <input type="checkbox" id="nsm-start-century-check" ${autoStartCentury ? 'checked' : ''} onchange="toggleNsmCenturyOptions()" style="width:18px;height:18px;cursor:pointer;accent-color:var(--neon-gold);">
         <span><i class="fa-solid fa-stopwatch" style="margin-right:4px;"></i> Start Century Stopwatch Immediately</span>
       </label>
       
-      <div id="nsm-century-options-panel" style="${autoStartCentury ? '' : 'display:none;'}margin-top:10px;padding-top:10px;border-top:1px dashed #333333;">
+      <div id="nsm-century-options-panel" style="${autoStartCentury ? '' : 'display:none;'}margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
         <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">
           Century Start Time:
         </div>
@@ -1150,12 +1151,12 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
             ${cigarettes.map(item => `
               <div style="
                 display:flex;align-items:center;gap:0;
-                background:#181818;
-                border:1px solid #282828;
+                background:var(--bg-input);
+                border:1px solid var(--border);
                 border-radius:8px;overflow:hidden;
                 font-size:0.8rem;
               " id="nsm-ci-wrap-${item.id}">
-                <span style="padding:6px 10px;color:var(--text-secondary);border-right:1px solid #282828;white-space:nowrap;">
+                <span style="padding:6px 10px;color:var(--text-secondary);border-right:1px solid var(--border);white-space:nowrap;">
                   ${item.name} <strong style="color:var(--neon-gold);margin-left:4px;">Rs.${item.sell_price}</strong>
                 </span>
                 <button type="button" onclick="nsmCanteenAdj(${item.id},-1,${item.sell_price})" style="padding:6px 9px;background:transparent;border:none;color:var(--text-muted);cursor:pointer;font-size:1rem;font-weight:800;line-height:1;">−</button>
@@ -1173,12 +1174,12 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
             ${coldDrinks.map(item => `
               <div style="
                 display:flex;align-items:center;gap:0;
-                background:#181818;
-                border:1px solid #282828;
+                background:var(--bg-input);
+                border:1px solid var(--border);
                 border-radius:8px;overflow:hidden;
                 font-size:0.8rem;
               " id="nsm-ci-wrap-${item.id}">
-                <span style="padding:6px 10px;color:var(--text-secondary);border-right:1px solid #282828;white-space:nowrap;">
+                <span style="padding:6px 10px;color:var(--text-secondary);border-right:1px solid var(--border);white-space:nowrap;">
                   ${item.name} <strong style="color:var(--neon-gold);margin-left:4px;">Rs.${item.sell_price}</strong>
                 </span>
                 <button type="button" onclick="nsmCanteenAdj(${item.id},-1,${item.sell_price})" style="padding:6px 9px;background:transparent;border:none;color:var(--text-muted);cursor:pointer;font-size:1rem;font-weight:800;line-height:1;">−</button>
@@ -1196,12 +1197,12 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
             ${otherItems.map(item => `
               <div style="
                 display:flex;align-items:center;gap:0;
-                background:#181818;
-                border:1px solid #282828;
+                background:var(--bg-input);
+                border:1px solid var(--border);
                 border-radius:8px;overflow:hidden;
                 font-size:0.8rem;
               " id="nsm-ci-wrap-${item.id}">
-                <span style="padding:6px 10px;color:var(--text-secondary);border-right:1px solid #282828;white-space:nowrap;">
+                <span style="padding:6px 10px;color:var(--text-secondary);border-right:1px solid var(--border);white-space:nowrap;">
                   ${item.name} <strong style="color:var(--neon-gold);margin-left:4px;">Rs.${item.sell_price}</strong>
                 </span>
                 <button type="button" onclick="nsmCanteenAdj(${item.id},-1,${item.sell_price})" style="padding:6px 9px;background:transparent;border:none;color:var(--text-muted);cursor:pointer;font-size:1rem;font-weight:800;line-height:1;">−</button>
@@ -1214,7 +1215,7 @@ async function openNewSessionModal(defaultTableId = null, autoStartCentury = fal
       `}
 
       <!-- Live summary chip -->
-      <div id="nsm-canteen-summary" style="display:none;margin-top:8px;padding:8px 14px;background:#142214;border:1px solid #1c4a1c;border-radius:8px;font-size:0.84rem;color:var(--neon-green);"></div>
+      <div id="nsm-canteen-summary" style="display:none;margin-top:8px;padding:8px 14px;background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.35);border-radius:8px;font-size:0.84rem;color:var(--neon-green);"></div>
     </div>
   `, `
     <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
@@ -1248,9 +1249,9 @@ function nsmCanteenAdj(itemId, delta, price, name) {
   }
   if (wrap) {
     wrap.style.border = _nsmCanteen[itemId].qty > 0
-      ? '1px solid #1c4a1c' : '1px solid var(--border)';
+      ? '1px solid rgba(52,211,153,0.4)' : '1px solid var(--border)';
     wrap.style.background = _nsmCanteen[itemId].qty > 0
-      ? '#142214' : '#181818';
+      ? 'rgba(52,211,153,0.12)' : 'var(--bg-input)';
   }
 
   // Update summary row
@@ -1283,8 +1284,8 @@ function applyNsmCardStyle(tableId, isSelected) {
   const lbl   = document.getElementById(`nsm-table-lbl-${tableId}`);
   const check = document.getElementById(`nsm-check-${tableId}`);
   if (!lbl) return;
-  lbl.style.border     = isSelected ? '1px solid var(--neon-cyan)' : '1px solid #282828';
-  lbl.style.background = isSelected ? '#142228' : '#141414';
+  lbl.style.border     = isSelected ? '1px solid var(--neon-cyan)' : '1px solid var(--border)';
+  lbl.style.background = isSelected ? 'rgba(56,189,248,0.12)' : 'var(--bg-input)';
   if (check) check.style.display = isSelected ? 'flex' : 'none';
 }
 
@@ -1447,7 +1448,7 @@ function openInlineSessionWizard(tableId) {
   const extraTables = currentTables.filter(t => t.id !== tableId && !occupiedIds.has(t.id));
 
   const extraTableOptions = extraTables.length > 0 ? `
-    <div style="margin-top:10px;border-top:1px dashed #282828;padding-top:10px;">
+    <div style="margin-top:10px;border-top:1px dashed var(--border);padding-top:10px;">
       <label class="wizard-check-row" onclick="toggleWizardLinkTable(${tableId})">
         <input type="checkbox" id="wizard-link-check-${tableId}">
         <span><i class="fa-solid fa-link" style="margin-right:4px;"></i> Also occupy another table</span>
@@ -1665,7 +1666,7 @@ function openLinkTableModal(sessionId, customerName) {
   }
 
   openModal(`<i class="fa-solid fa-link" style="color:var(--neon-cyan);margin-right:6px;"></i> Link Extra Table — ${customerName}`, `
-    <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.88rem;">
+    <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.88rem;">
       Select another available table to occupy under <strong>${customerName}'s group tab</strong>.
     </div>
 
@@ -1681,7 +1682,7 @@ function openLinkTableModal(sessionId, customerName) {
     </div>
 
     <!-- Start Century option -->
-    <div style="background:#141414;border:1px solid #282828;border-radius:8px;padding:10px;margin-top:12px;">
+    <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:12px;">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;color:var(--neon-gold);font-size:0.88rem;margin:0;">
         <input type="checkbox" id="linkTableStartCenturyCheck" style="width:18px;height:18px;cursor:pointer;accent-color:var(--neon-gold);">
         <span><i class="fa-solid fa-stopwatch" style="margin-right:4px;"></i> Start Century stopwatch on this linked table immediately</span>
@@ -1734,7 +1735,7 @@ function openUnlinkTableModal(sessionId, customerName, tableIds) {
   const isSingle = linked.length === 1;
 
   openModal(`<i class="fa-solid fa-link-slash" style="color:var(--neon-red);margin-right:6px;"></i> Unlink Table — ${customerName}`, `
-    <div style="background:#1f1212;border:1px solid #4a1c1c;border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.88rem;">
+    <div style="background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.3);border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.88rem;">
       ${isSingle ? `
         Unlinking <strong>${linked[0].table_number}</strong> will free up the table (<strong>FREE</strong>) immediately for new customers.<br>
         <span style="color:var(--neon-green);font-size:0.8rem;display:inline-block;margin-top:4px;">
@@ -1847,7 +1848,7 @@ function renderEditSessionModal() {
     <div style="display:flex;flex-direction:column;gap:14px;">
       
       <!-- 1. Match Type & Names -->
-      <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;">
+      <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;">
         <div style="font-size:0.8rem;font-weight:700;color:var(--neon-cyan);margin-bottom:8px;text-transform:uppercase;">
           <i class="fa-solid fa-user" style="margin-right:4px;"></i> Customer & Match Details
         </div>
@@ -1882,13 +1883,13 @@ function renderEditSessionModal() {
       </div>
 
       <!-- 2. TIME & DELAY MANAGEMENT (SESSION & CENTURY START TIMES) -->
-      <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;">
+      <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;">
         <div style="font-size:0.8rem;font-weight:700;color:var(--neon-gold);margin-bottom:10px;text-transform:uppercase;display:flex;align-items:center;gap:6px;">
           <i class="fa-solid fa-clock" style="margin-right:4px;"></i> Time & Delay Management
         </div>
 
         <!-- Session Overall Start Time -->
-        <div style="margin-bottom:12px;background:#181818;padding:10px;border-radius:8px;border:1px solid #282828;">
+        <div style="margin-bottom:12px;background:var(--bg-card);padding:10px;border-radius:8px;border:1px solid var(--border);">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
             <span style="font-size:0.82rem;font-weight:700;color:var(--text-primary);">
               Session Started: <strong style="color:var(--neon-cyan);">${formatExactTime(s.start_time)}</strong>
@@ -1910,7 +1911,7 @@ function renderEditSessionModal() {
         ${tableList.filter(t => s.per_table_plays[t.id]?.century_is_running).map(t => {
           const tp = s.per_table_plays[t.id];
           return `
-            <div style="background:#181818;padding:10px;border-radius:8px;border:1px solid #333333;margin-bottom:8px;">
+            <div style="background:var(--bg-card);padding:10px;border-radius:8px;border:1px solid var(--border);margin-bottom:8px;">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
                 <span style="font-size:0.82rem;font-weight:700;color:var(--neon-gold);">
                   <i class="fa-solid fa-stopwatch" style="margin-right:4px;"></i> Live Century on ${t.table_number}: Started at ${formatExactTime(tp.century_started_at)}
@@ -1932,7 +1933,7 @@ function renderEditSessionModal() {
       </div>
 
       <!-- 3. Per-Table Frames & Century Adjuster -->
-      <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;">
+      <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;">
         <div style="font-size:0.8rem;font-weight:700;color:var(--neon-gold);margin-bottom:10px;text-transform:uppercase;">
           <i class="fa-solid fa-gamepad" style="margin-right:4px;"></i> Frames & Century Plays Adjustment
         </div>
@@ -1944,7 +1945,7 @@ function renderEditSessionModal() {
             ${tableList.map(t => {
               const tp = s.per_table_plays[t.id] || { single_frames: 0, double_frames: 0, century_minutes: 0 };
               return `
-                <div style="background:#181818;border:1px solid #282828;border-radius:8px;padding:10px;">
+                <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:10px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                     <strong style="color:var(--neon-cyan);font-size:0.95rem;">${t.table_number || `Table ${t.id}`}</strong>
                     <span style="font-size:0.75rem;color:var(--text-muted);">${t.tier === 'premium' ? 'Premium' : 'Standard'}</span>
@@ -1952,7 +1953,7 @@ function renderEditSessionModal() {
 
                   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;">
                     <!-- Single Frames -->
-                    <div style="background:#141414;padding:6px 8px;border-radius:6px;border:1px solid #282828;">
+                    <div style="background:var(--bg-input);padding:6px 8px;border-radius:6px;border:1px solid var(--border);">
                       <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:4px;">Single Frames</div>
                       <div style="display:flex;align-items:center;gap:6px;">
                         <button type="button" class="btn btn-outline btn-sm" onclick="editSessionStepFrame(${t.id}, 'single', -1)" style="padding:2px 8px;">-</button>
@@ -1962,7 +1963,7 @@ function renderEditSessionModal() {
                     </div>
 
                     <!-- Double Frames -->
-                    <div style="background:#141414;padding:6px 8px;border-radius:6px;border:1px solid #282828;">
+                    <div style="background:var(--bg-input);padding:6px 8px;border-radius:6px;border:1px solid var(--border);">
                       <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:4px;">Double Frames</div>
                       <div style="display:flex;align-items:center;gap:6px;">
                         <button type="button" class="btn btn-outline btn-sm" onclick="editSessionStepFrame(${t.id}, 'double', -1)" style="padding:2px 8px;">-</button>
@@ -1972,7 +1973,7 @@ function renderEditSessionModal() {
                     </div>
 
                     <!-- Century Minutes -->
-                    <div style="background:#141414;padding:6px 8px;border-radius:6px;border:1px solid #282828;">
+                    <div style="background:var(--bg-input);padding:6px 8px;border-radius:6px;border:1px solid var(--border);">
                       <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:4px;"><i class="fa-solid fa-stopwatch" style="margin-right:3px;"></i> Total Century Mins</div>
                       <div style="display:flex;align-items:center;gap:4px;">
                         <button type="button" class="btn btn-outline btn-sm" onclick="editSessionStepCentury(${t.id}, -5)" style="padding:2px 6px;font-size:0.75rem;" title="-5 mins">-5m</button>
@@ -1989,7 +1990,7 @@ function renderEditSessionModal() {
       </div>
 
       <!-- 4. Canteen Items Editor -->
-      <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;">
+      <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;">
         <div style="font-size:0.8rem;font-weight:700;color:var(--neon-green);margin-bottom:10px;text-transform:uppercase;">
           <i class="fa-solid fa-mug-hot" style="margin-right:4px;"></i> Canteen Items on Tab
         </div>
@@ -1998,7 +1999,7 @@ function renderEditSessionModal() {
           ${s.canteen_items.length === 0 ? `
             <div style="font-size:0.82rem;color:var(--text-muted);">No canteen items currently added to this tab.</div>
           ` : s.canteen_items.map((item, idx) => `
-            <div style="display:flex;justify-content:space-between;align-items:center;background:#181818;border:1px solid #282828;border-radius:8px;padding:6px 10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;">
               <div>
                 <strong style="color:var(--text-primary);font-size:0.88rem;">${item.name}</strong>
                 <span style="font-size:0.75rem;color:var(--text-muted);margin-left:6px;">@ Rs.${item.unit_price} = <strong style="color:var(--neon-gold)">Rs.${(item.quantity || 1) * item.unit_price}</strong></span>
@@ -2252,7 +2253,7 @@ async function openCheckoutSessionModal(sessionId) {
 
   openModal(`<i class="fa-solid fa-receipt" style="color:var(--neon-cyan);margin-right:6px;"></i> Group Checkout & Settle Bill — ${session.customer_name}`, `
     <!-- Summary Receipt Card -->
-    <div style="background:#141414;border:1px solid #282828;border-radius:10px;padding:16px;margin-bottom:16px;">
+    <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
         <strong style="color:var(--neon-cyan);font-size:1.1rem;display:flex;align-items:center;gap:6px;">
           <i class="fa-solid ${session.match_type === 'vs' ? 'fa-crosshairs' : 'fa-users'}"></i>
@@ -2266,9 +2267,9 @@ async function openCheckoutSessionModal(sessionId) {
           <!-- Plays per Linked Table -->
           ${Object.values(session.per_table_plays || {}).map(tp => `
             ${(tp.single_frames > 0 || tp.double_frames > 0 || tp.century_minutes > 0) ? `
-              <tr style="border-bottom:1px solid #222222;">
+              <tr style="border-bottom:1px solid var(--border);">
                 <td style="padding:6px 0;">
-                  <strong style="color:#ffffff;">${tp.table_number}:</strong>
+                  <strong style="color:var(--text-primary);">${tp.table_number}:</strong>
                   ${tp.single_frames > 0 ? `<span style="color:var(--text-secondary);margin-left:4px;">${tp.single_frames}x Single (@ Rs.${tp.single_rate})</span>` : ''}
                   ${tp.double_frames > 0 ? `<span style="color:var(--text-secondary);margin-left:4px;">${tp.double_frames}x Double (@ Rs.${tp.double_rate})</span>` : ''}
                   ${tp.century_minutes > 0 ? `
@@ -2289,7 +2290,7 @@ async function openCheckoutSessionModal(sessionId) {
 
           <!-- Canteen Items -->
           ${session.canteen_items && session.canteen_items.map(c => `
-            <tr style="border-bottom:1px solid #222222;">
+            <tr style="border-bottom:1px solid var(--border);">
               <td style="padding:6px 0;color:var(--text-secondary);">
                 <i class="fa-solid fa-mug-hot" style="color:var(--neon-green);margin-right:6px;"></i> ${c.quantity}x ${c.name} (Rs.${c.unit_price} each)
               </td>
@@ -2300,27 +2301,27 @@ async function openCheckoutSessionModal(sessionId) {
       </table>
 
       <!-- ── EDIT BILL & DISCOUNT SECTION (Staff Empowerment) ──── -->
-      <div style="background:#0d0d0d;border:1px solid #222222;border-radius:8px;padding:12px;margin-bottom:12px;">
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:12px;">
         <div style="font-size:0.82rem;font-weight:800;color:var(--neon-gold);margin-bottom:8px;display:flex;align-items:center;gap:6px;">
           <i class="fa-solid fa-pen-to-square"></i> Staff Bill Customization & Discount
         </div>
         <div class="form-row" style="margin-bottom:8px;">
           <div class="form-group" style="margin:0;">
             <label style="font-size:0.78rem;">Discount / Waiver (Rs.)</label>
-            <input type="number" id="chkDiscount" value="0" min="0" placeholder="0" oninput="updateCheckoutCalculations(${session.grand_total})" style="padding:8px 10px;font-size:0.88rem;background:#141414;border:1px solid #282828;">
+            <input type="number" id="chkDiscount" value="0" min="0" placeholder="0" oninput="updateCheckoutCalculations(${session.grand_total})" style="padding:8px 10px;font-size:0.88rem;background:var(--bg-input);border:1px solid var(--border);">
           </div>
           <div class="form-group" style="margin:0;">
             <label style="font-size:0.78rem;">Discount Reason / Staff Note</label>
-            <input type="text" id="chkDiscountReason" placeholder="e.g. Regular Player / Deal" style="padding:8px 10px;font-size:0.88rem;background:#141414;border:1px solid #282828;">
+            <input type="text" id="chkDiscountReason" placeholder="e.g. Regular Player / Deal" style="padding:8px 10px;font-size:0.88rem;background:var(--bg-input);border:1px solid var(--border);">
           </div>
         </div>
         <div class="form-group" style="margin:0;">
           <label style="font-size:0.78rem;">Final Settled Bill Amount (Rs.) *</label>
-          <input type="number" id="chkGrandTotal" value="${session.grand_total}" min="0" oninput="updateCheckoutCalculationsManual(${session.grand_total})" style="padding:8px 10px;font-size:1.05rem;font-weight:900;color:var(--neon-gold);background:#181818;border:1px solid #333333;">
+          <input type="number" id="chkGrandTotal" value="${session.grand_total}" min="0" oninput="updateCheckoutCalculationsManual(${session.grand_total})" style="padding:8px 10px;font-size:1.05rem;font-weight:900;color:var(--neon-gold);background:var(--bg-input);border:1px solid var(--border);">
         </div>
       </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #282828;padding-top:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding-top:10px;">
         <span style="font-weight:800;font-size:1rem;color:var(--text-secondary);">FINAL PAYABLE TOTAL:</span>
         <strong id="chkDisplayGrandTotal" style="color:var(--neon-gold);font-size:1.6rem;font-weight:900;">Rs. ${session.grand_total}</strong>
       </div>
@@ -2336,7 +2337,7 @@ async function openCheckoutSessionModal(sessionId) {
     </div>
 
     <!-- Partial Split -->
-    <div id="chkPartialBox" class="hidden" style="background:#141414;border:1px solid #282828;border-radius:10px;padding:12px;margin-bottom:14px;">
+    <div id="chkPartialBox" class="hidden" style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
       <div class="form-row">
         <div class="form-group" style="margin:0;">
           <label>Paid Cash Now (Rs.)</label>
@@ -2344,7 +2345,7 @@ async function openCheckoutSessionModal(sessionId) {
         </div>
         <div class="form-group" style="margin:0;">
           <label>Remaining Udhaar (Rs.)</label>
-          <input type="number" id="chkSplitUdhaar" value="${session.grand_total - Math.floor(session.grand_total * 0.7)}" readonly style="color:var(--neon-red);font-weight:800;background:#181818;">
+          <input type="number" id="chkSplitUdhaar" value="${session.grand_total - Math.floor(session.grand_total * 0.7)}" readonly style="color:var(--neon-red);font-weight:800;background:var(--bg-input);">
         </div>
       </div>
     </div>
@@ -2364,12 +2365,12 @@ async function openCheckoutSessionModal(sessionId) {
       <div class="form-group">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <label style="margin:0;">Select Customer Profile to charge Udhaar *</label>
-          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--neon-green);padding:2px 8px;font-size:0.8rem;border:1px solid #2a2a2a;" onclick="toggleQuickCustomerForm('chkCreditProfileId')">
+          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--neon-green);padding:2px 8px;font-size:0.8rem;border:1px solid var(--border);" onclick="toggleQuickCustomerForm('chkCreditProfileId')">
             <i class="fa-solid fa-user-plus" style="margin-right:4px;"></i> Quick New Customer
           </button>
         </div>
 
-        <div id="quickCustomerBox" class="hidden" style="background:#141414;border:1px dashed #2e2e2e;border-radius:10px;padding:12px;margin-bottom:12px;">
+        <div id="quickCustomerBox" class="hidden" style="background:var(--bg-input);border:1px dashed var(--border);border-radius:10px;padding:12px;margin-bottom:12px;">
           <div style="font-size:0.85rem;font-weight:700;color:var(--neon-green);margin-bottom:8px;"><i class="fa-solid fa-user-plus" style="margin-right:4px;"></i> Create & Link New Customer Profile</div>
           <div class="form-row" style="margin-bottom:8px;">
             <input type="text" id="quickCustName" placeholder="Customer Name *" style="padding:6px 10px;font-size:0.85rem;">
@@ -2753,7 +2754,7 @@ async function openMasterBillModal(defaultTableId = 1, initialCanteenId = null, 
     </div>
 
     <!-- Games Steppers -->
-    <div style="background:#141414;border:1px solid #282828;border-radius:12px;padding:12px;margin-bottom:12px;">
+    <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;">
       <div class="form-row">
         <div class="form-group" style="flex:1;">
           <label>Single Frames: <strong id="billSingleCountDisplay">${currentSessionBill.single_frames}</strong></label>
@@ -2775,7 +2776,7 @@ async function openMasterBillModal(defaultTableId = 1, initialCanteenId = null, 
     </div>
 
     <!-- Canteen Selector -->
-    <div style="background:#141414;border:1px solid #282828;border-radius:12px;padding:12px;margin-bottom:12px;">
+    <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;">
       <div class="form-row" style="align-items:flex-end;">
         <div class="form-group" style="flex:2;">
           <label>Add Canteen Item</label>
@@ -2798,7 +2799,7 @@ async function openMasterBillModal(defaultTableId = 1, initialCanteenId = null, 
     </div>
 
     <!-- Bill Total -->
-    <div style="text-align:center;padding:10px;background:#141414;border:1px solid #282828;border-radius:10px;margin-bottom:12px;">
+    <div style="text-align:center;padding:10px;background:var(--bg-input);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;">
       <div class="text-muted text-sm">TOTAL AMOUNT:</div>
       <div style="font-size:2rem;font-weight:800;color:var(--neon-gold);" id="invGrandTotal">Rs. 150</div>
     </div>
@@ -2888,7 +2889,7 @@ function renderBillCanteenList() {
   }
 
   container.innerHTML = `
-    <div style="background:#181818;border-radius:8px;padding:8px;margin-top:6px;">
+    <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:8px;margin-top:6px;">
       ${entries.map(([id, qty]) => {
         const item = currentCanteenItems.find(i => i.id == id);
         if (!item) return '';

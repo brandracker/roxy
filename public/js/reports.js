@@ -285,7 +285,7 @@ async function renderAdminAnalytics(dateStr) {
 
     content.innerHTML = `
       <!-- ── TOP REPORT HEADER & CONTROLS TOOLBAR ───────────────── -->
-      <div class="card mb-5" style="background:#111111;border:1px solid #222222;border-radius:var(--radius-lg);box-shadow:0 8px 24px rgba(0,0,0,0.8);">
+      <div class="card mb-5" style="box-shadow:var(--shadow-lg);">
         <div class="card-body" style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
           
           <!-- Title & Date Status -->
@@ -458,7 +458,7 @@ async function renderAdminAnalytics(dateStr) {
                     </td>
                   </tr>
                 `).join('')}
-                <tr style="background:#141414;">
+                <tr style="background:var(--bg-input);">
                   <td colspan="6" style="text-align:right;font-weight:800;">Total Table Revenue:</td>
                   <td><strong style="color:var(--neon-gold);font-size:1.15rem;">${formatCurrency(todaySummary.table_revenue)}</strong></td>
                 </tr>
@@ -477,7 +477,7 @@ async function renderAdminAnalytics(dateStr) {
           <div class="card-body">
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
               <!-- Day Shift (Zahid) -->
-              <div style="background:#141414;border:1px solid #282828;border-radius:var(--radius-lg);padding:18px;">
+              <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
                 <div class="flex justify-between items-center mb-2">
                   <h3 style="font-size:1.1rem;font-weight:800;color:var(--neon-cyan);"><i class="fa-solid fa-sun" style="margin-right:4px;"></i> Day Shift</h3>
                   <span class="badge badge-info">${shiftCompare.day?.staff || 'Zahid Anees'}</span>
@@ -509,7 +509,7 @@ async function renderAdminAnalytics(dateStr) {
               </div>
 
               <!-- Night Shift (Hussnain) -->
-              <div style="background:#141414;border:1px solid #282828;border-radius:var(--radius-lg);padding:18px;">
+              <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
                 <div class="flex justify-between items-center mb-2">
                   <h3 style="font-size:1.1rem;font-weight:800;color:var(--neon-purple);"><i class="fa-solid fa-moon" style="margin-right:4px;"></i> Night Shift</h3>
                   <span class="badge badge-purple">${shiftCompare.night?.staff || 'Hussnain Baloch'}</span>
@@ -793,7 +793,7 @@ async function renderAdminAnalytics(dateStr) {
                     </tr>
                   `;
                 }).join('')}
-                <tr style="background:#141414;">
+                <tr style="background:var(--bg-input);">
                   <td colspan="6" style="text-align:right;font-weight:800;">Total Canteen Profit Earned Today:</td>
                   <td colspan="2"><strong style="color:var(--neon-green);font-size:1.15rem;">+Rs. ${canteenPerf.reduce((a, c) => a + (c.total_profit || 0), 0).toLocaleString()}</strong></td>
                 </tr>
@@ -869,7 +869,7 @@ async function renderAdminAnalytics(dateStr) {
           </div>
           
           ${detailedWasooli.length > 0 ? `
-            <div style="padding:12px 16px;background:#141414;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:18px;align-items:center;font-size:0.85rem;">
+            <div style="padding:12px 16px;background:var(--bg-input);border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:18px;align-items:center;font-size:0.85rem;">
               <span>Total Recoveries: <strong style="color:var(--neon-cyan);">${detailedWasooli.length}</strong></span>
               <span>Total Wasooli Amount: <strong style="color:var(--neon-green);font-size:1.15rem;">+${formatCurrency(detailedWasooli.reduce((a, w) => a + (w.amount || 0), 0))}</strong></span>
               <span>Cash Wasooli: <strong style="color:var(--neon-gold);">${formatCurrency(detailedWasooli.filter(w => w.payment_method === 'cash').reduce((a, w) => a + (w.amount || 0), 0))}</strong></span>
@@ -936,8 +936,8 @@ async function renderAdminAnalytics(dateStr) {
             ${onlineProofs.length === 0 ? '<p class="text-muted text-sm">No online transfer screenshot receipts uploaded for this date.</p>' : `
               <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;">
                 ${onlineProofs.map(p => `
-                  <div style="background:#141414;border:1px solid var(--border);border-radius:var(--radius);padding:10px;text-align:center;cursor:pointer;transition:transform 0.2s;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='none'" onclick="openLightbox('${p.payment_proof_image}')">
-                    <img src="${p.payment_proof_image}" style="width:100%;height:140px;object-fit:cover;border-radius:6px;margin-bottom:8px;border:1px solid #282828;">
+                  <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius);padding:10px;text-align:center;cursor:pointer;transition:transform 0.2s;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='none'" onclick="openLightbox('${p.payment_proof_image}')">
+                    <img src="${p.payment_proof_image}" style="width:100%;height:140px;object-fit:cover;border-radius:6px;margin-bottom:8px;border:1px solid var(--border);">
                     <div style="font-weight:800;font-size:0.95rem;color:var(--neon-gold);">${formatCurrency(p.amount)}</div>
                     <div style="font-size:0.75rem;font-weight:700;color:var(--neon-cyan);margin-top:2px;">${p.customer_name || 'Walk-in'}</div>
                     <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${formatExactTime(p.created_at)}</div>
@@ -1056,7 +1056,7 @@ async function loadAuditLog() {
                   </span>
                 </td>
                 <td>
-                  <div style="font-size:0.85rem;color:var(--text-primary);line-height:1.4;background:#141414;padding:8px 12px;border-radius:6px;border:1px solid #242424;">
+                  <div style="font-size:0.85rem;color:var(--text-primary);line-height:1.4;background:var(--bg-input);padding:8px 12px;border-radius:6px;border:1px solid var(--border);">
                     ${l.details || '—'}
                   </div>
                 </td>

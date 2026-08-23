@@ -20,7 +20,7 @@ async function renderInventory() {
 
     content.innerHTML = `
       ${lowStockItems.length > 0 ? `
-        <div style="background:#1f1212;border:1px solid #4a1c1c;border-radius:var(--radius-lg);padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div style="background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.3);border-radius:var(--radius-lg);padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
           <div class="flex items-center gap-2">
             <span style="font-size:1.3rem;color:var(--neon-red);"><i class="fa-solid fa-triangle-exclamation"></i></span>
             <span><strong style="color:var(--neon-red)">${lowStockItems.length} items</strong> are below low stock alert!</span>
@@ -56,7 +56,7 @@ async function renderInventory() {
                 const isLow = item.is_low_stock && !isOut;
 
                 return `
-                  <tr style="${isLow ? 'background:#1f1212' : ''}">
+                  <tr style="${isLow ? 'background:rgba(248,113,113,0.06);' : ''}">
                     <td>${i + 1}</td>
                     <td>
                       <div><strong>${item.name}</strong></div>
