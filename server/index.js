@@ -57,13 +57,16 @@ app.get('/api/d1-diag', async (req, res) => {
     const dbId = (process.env.CLOUDFLARE_DATABASE_ID || '').trim();
     const url = `https://api.cloudflare.com/client/v4/accounts/${acc}/d1/database/${dbId}/query`;
     
+    const sql = req.query.sql || 'SELECT 1 as connected';
+    const params = req.query.param ? [req.query.param] : [];
+    
     const cfRes = await fetch(url, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${tok}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ sql: 'SELECT 1 as connected', params: [] })
+      body: JSON.stringify({ sql, params })
     });
     
     const cfText = await cfRes.text();
