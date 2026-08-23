@@ -50,39 +50,6 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-app.get('/api/d1-diag', async (req, res) => {
-  try {
-    const acc = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
-    const tok = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
-    const dbId = (process.env.CLOUDFLARE_DATABASE_ID || '').trim();
-    const url = `https://api.cloudflare.com/client/v4/accounts/${acc}/d1/database/${dbId}/query`;
-    
-    const sql = req.query.sql || 'SELECT 1 as connected';
-    const params = req.query.param ? [req.query.param] : [];
-    
-    const cfRes = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${tok}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ sql, params })
-    });
-    
-    const cfText = await cfRes.text();
-    res.json({
-      success: cfRes.ok,
-      status: cfRes.status,
-      acc,
-      dbId,
-      tok_prefix: tok.substring(0, 10),
-      cfResponse: cfText
-    });
-  } catch(err) {
-    res.json({ success: false, error: err.message });
-  }
-});
-
 // SPA fallback for all frontend views
 app.get(/^(?!\/api).*/, (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
