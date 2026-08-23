@@ -1,0 +1,904 @@
+// public/js/reports.js — Role-Based Shift Summary & Deep Financial Analytics Suite
+let currentReportTab = 'overview';
+let currentReportDate = new Date().toISOString().split('T')[0];
+let currentTableFilter = 'all'; // 'all', 'table 1', 'table 2', 'table 3', 'table 4', 'lounge'
+let currentTableViewMode = 'grouped'; // 'grouped' or 'timeline'
+
+window.renderReports = renderReports;
+window.setReportTab = setReportTab;
+window.changeReportDate = changeReportDate;
+window.setQuickReportDate = setQuickReportDate;
+window.setTableFilter = setTableFilter;
+window.setTableViewMode = setTableViewMode;
+window.handleQuickDateDropdown = handleQuickDateDropdown;
+
+function handleQuickDateDropdown(val) {
+  if (val === 'today') {
+    setQuickReportDate('today');
+  } else if (val === 'yesterday') {
+    setQuickReportDate('yesterday');
+  } else if (val === 'custom') {
+    const dateEl = document.getElementById('adminReportDate');
+    if (dateEl) {
+      if (typeof dateEl.showPicker === 'function') dateEl.showPicker();
+      else dateEl.focus();
+    }
+  }
+}
+
+function setTableFilter(filterVal) {
+  currentTableFilter = filterVal;
+  // If user changed table filter, switch to tables tab if on overview or keep on tables
+  if (currentReportTab !== 'tables' && filterVal !== 'all') {
+    currentReportTab = 'tables';
+  }
+  renderReports(currentReportDate);
+}
+
+function setTableViewMode(modeVal) {
+  currentTableViewMode = modeVal;
+  renderReports(currentReportDate);
+}
+
+async function renderReports(dateStr = null) {
+  const content = document.getElementById('pageContent');
+  const user = getUser();
+  const today = dateStr || currentReportDate || new Date().toISOString().split('T')[0];
+  currentReportDate = today;
+
+  renderAdminAnalytics(today);
+}
+
+function setReportTab(tabName) {
+  currentReportTab = tabName;
+  document.querySelectorAll('.report-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.report-tab-content').forEach(section => {
+    section.style.display = section.id === `rep-tab-${tabName}` ? '' : 'none';
+  });
+}
+
+function changeReportDate(dateVal) {
+  if (!dateVal) return;
+  currentReportDate = dateVal;
+  renderReports(dateVal);
+}
+
+function setQuickReportDate(type) {
+  const d = new Date();
+  if (type === 'yesterday') {
+    d.setDate(d.getDate() - 1);
+  }
+  const dateStr = d.toISOString().split('T')[0];
+  currentReportDate = dateStr;
+  renderReports(dateStr);
+}
+
+// Helper to determine which tables/lounge an entry belongs to
+function getEntryCategories(entry) {
+  const cats = [];
+  let parsed = null;
+  try { if (entry.session_items_json) parsed = JSON.parse(entry.session_items_json); } catch(e){}
+
+  if (parsed && parsed.tables && parsed.tables.length > 0) {
+    parsed.tables.forEach(t => {
+      if (t.table_number) cats.push(t.table_number.toLowerCase().trim());
+    });
+  }
+  if (entry.table_number) {
+    const tn = entry.table_number.toLowerCase().trim();
+    if (!cats.includes(tn)) cats.push(tn);
+  }
+  if (cats.length === 0 || (!entry.table_id && (!parsed || !parsed.tables || parsed.tables.length === 0))) {
+    cats.push('lounge');
+  }
+  return cats;
+}
+
+// Helper to render a table entry row
+function renderTableEntryRow(e) {
+  let parsed = null;
+  try { if (e.session_items_json) parsed = JSON.parse(e.session_items_json); } catch(err){}
+  const summaryLines = [];
+
+  if (parsed && parsed.tables && parsed.tables.length > 0) {
+    parsed.tables.forEach(tb => {
+      const parts = [];
+      if (tb.single_frames > 0) parts.push(`${tb.single_frames}x Single`);
+      if (tb.double_frames > 0) parts.push(`${tb.double_frames}x Double`);
+      if (tb.century_minutes > 0) {
+        const timeSpan = (tb.century_intervals && tb.century_intervals.length > 0)
+          ? ` (${tb.century_intervals.map(iv => `${formatTime12h(iv.start_time)} to ${formatTime12h(iv.end_time)}`).join(', ')})`
+          : (tb.century_start_time && tb.century_end_time ? ` (${formatTime12h(tb.century_start_time)} to ${formatTime12h(tb.century_end_time)})` : '');
+        parts.push(`<i class="fa-solid fa-stopwatch" style="margin-right:2px;"></i> ${tb.century_minutes}m Century${timeSpan}`);
+      }
+      if (parts.length > 0) summaryLines.push(`${tb.table_number}: ${parts.join(', ')}`);
+    });
+  } else {
+    if (e.single_frames_count > 0) summaryLines.push(`${e.single_frames_count}x Single`);
+    if (e.double_frames_count > 0) summaryLines.push(`${e.double_frames_count}x Double`);
+    if (e.century_minutes > 0) {
+      const timeSpan = (e.century_start_time && e.century_end_time)
+        ? ` (${formatTime12h(e.century_start_time)} to ${formatTime12h(e.century_end_time)})`
+        : '';
+      summaryLines.push(`<i class="fa-solid fa-stopwatch" style="margin-right:2px;"></i> ${e.century_minutes}m Century${timeSpan}`);
+    }
+  }
+
+  if (parsed && parsed.canteen_items && parsed.canteen_items.length > 0) {
+    summaryLines.push(`<i class="fa-solid fa-mug-hot"></i> ${parsed.canteen_items.map(c => `${c.quantity}x ${c.name}`).join(', ')}`);
+  }
+
+  return `
+    <tr>
+      <td>${formatTimeBadge(e.created_at)}</td>
+      <td><strong>${e.table_number || 'Lounge Tab'}</strong></td>
+      <td>
+        <div style="font-weight:700;color:var(--neon-cyan);">
+          ${e.match_type === 'vs' ? '<i class="fa-solid fa-crosshairs" style="margin-right:4px;"></i>' : (e.table_number ? '<i class="fa-solid fa-user" style="margin-right:4px;"></i>' : '<i class="fa-solid fa-mug-hot" style="margin-right:4px;"></i>')}${e.customer_name || 'Walk-in'}
+        </div>
+      </td>
+      <td>
+        <div style="font-size:0.85rem;">
+          ${summaryLines.length > 0 ? summaryLines.join(' | ') : (e.entry_type || 'Session')}
+        </div>
+      </td>
+      <td>
+        ${e.payment_method === 'cash' ? '<span class="badge badge-success"><i class="fa-solid fa-money-bill-wave" style="margin-right:3px;"></i> Cash</span>' :
+          e.payment_method === 'online' ? `
+            <span class="badge badge-purple" style="cursor:pointer;" onclick="${e.payment_proof_image ? `openLightbox('${e.payment_proof_image}')` : 'toast(\'No receipt uploaded\',\'info\')'}">
+              <i class="fa-solid fa-mobile-screen" style="margin-right:3px;"></i> Online ${e.payment_proof_image ? '<i class="fa-solid fa-image" style="margin-left:3px;"></i>' : ''}
+            </span>` :
+          e.payment_method === 'partial' ? `
+            <span class="badge badge-warning">Paid: Rs.${e.paid_amount || 0} + Udhaar: Rs.${e.udhaar_amount || 0}</span>
+          ` :
+          `<span class="badge badge-danger"><i class="fa-solid fa-book-bookmark" style="margin-right:3px;"></i> Udhaar (${e.credit_customer_name || 'Customer'})</span>`
+        }
+      </td>
+      <td><strong style="color:var(--neon-gold);font-size:1rem;">${formatCurrency(e.amount)}</strong></td>
+      <td>
+        <div style="font-size:0.8rem;color:var(--text-primary);">${e.staff_name || '—'}</div>
+        <span class="badge ${e.shift === 'night' ? 'badge-purple' : 'badge-info'}" style="font-size:0.68rem;padding:1px 6px;">
+          ${e.shift === 'night' ? '<i class="fa-solid fa-moon"></i> Night' : '<i class="fa-solid fa-sun"></i> Day'}
+        </span>
+      </td>
+      <td style="text-align:center;">
+        ${parsed ? `
+          <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:4px 8px;font-size:0.78rem;" onclick="viewReceiptModal(${e.id})">
+            <i class="fa-solid fa-receipt"></i> Receipt
+          </button>
+        ` : '—'}
+      </td>
+    </tr>
+  `;
+}
+
+// ── Admin Full Deep Analytics & Detailed Report View ───────
+async function renderAdminAnalytics(dateStr) {
+  const content = document.getElementById('pageContent');
+
+  try {
+    const res = await get(`/reports/admin-analytics?date=${dateStr}`);
+    const data = res?.data || {};
+
+    const perTable = data.per_table_revenue || [];
+    const shiftCompare = data.shift_comparison || {};
+    const todaySummary = data.today_summary || {};
+    const pnl = data.monthly_pnl || {};
+    const onlineProofs = data.online_proofs_gallery || [];
+    const canteenPerf = data.canteen_performance || [];
+    const detailedTables = data.detailed_table_entries || [];
+    const detailedCanteen = data.detailed_canteen_sales || [];
+    const detailedWasooli = data.detailed_wasooli || [];
+
+    // Filter tables & lounge entries
+    const table1Entries = detailedTables.filter(e => getEntryCategories(e).includes('table 1'));
+    const table2Entries = detailedTables.filter(e => getEntryCategories(e).includes('table 2'));
+    const table3Entries = detailedTables.filter(e => getEntryCategories(e).includes('table 3'));
+    const table4Entries = detailedTables.filter(e => getEntryCategories(e).includes('table 4'));
+    const loungeEntries = detailedTables.filter(e => getEntryCategories(e).includes('lounge'));
+
+    let activeFilteredEntries = detailedTables;
+    if (currentTableFilter === 'table 1') activeFilteredEntries = table1Entries;
+    else if (currentTableFilter === 'table 2') activeFilteredEntries = table2Entries;
+    else if (currentTableFilter === 'table 3') activeFilteredEntries = table3Entries;
+    else if (currentTableFilter === 'table 4') activeFilteredEntries = table4Entries;
+    else if (currentTableFilter === 'lounge') activeFilteredEntries = loungeEntries;
+
+    const isToday = dateStr === new Date().toISOString().split('T')[0];
+
+    content.innerHTML = `
+      <!-- ── TOP REPORT HEADER & CONTROLS TOOLBAR ───────────────── -->
+      <div class="card mb-5" style="background:#111111;border:1px solid #222222;border-radius:var(--radius-lg);box-shadow:0 8px 24px rgba(0,0,0,0.8);">
+        <div class="card-body" style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+          
+          <!-- Title & Date Status -->
+          <div>
+            <h2 style="font-size:1.35rem;font-weight:900;color:var(--neon-gold);margin:0;display:flex;align-items:center;gap:8px;">
+              <span><i class="fa-solid fa-chart-line" style="margin-right:6px;"></i> Detailed Daily & Financial Report — تفصیلی رپورٹ</span>
+            </h2>
+            <div style="font-size:0.85rem;color:var(--text-muted);margin-top:3px;">
+              Report Date: <strong style="color:var(--neon-cyan);font-weight:800;">${formatDate(dateStr)}</strong> · Roxy Snooker Club
+            </div>
+          </div>
+
+          <!-- Top Toolbar: Dropdown Calendar + Table Selector + Arrange + Actions -->
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            
+            <!-- 1. Dropdown Calendar & Date Picker -->
+            <div style="display:flex;align-items:center;gap:6px;background:var(--bg-input);padding:5px 10px;border-radius:8px;border:1px solid var(--border);">
+              <i class="fa-solid fa-calendar-days" style="color:var(--neon-cyan);font-size:0.9rem;"></i>
+              <select id="reportQuickDateSelect" onchange="handleQuickDateDropdown(this.value)" style="background:transparent;border:none;color:var(--text-primary);font-size:0.85rem;font-weight:700;cursor:pointer;outline:none;">
+                <option value="today" ${isToday ? 'selected' : ''}>Today (آج)</option>
+                <option value="yesterday">Yesterday (گزشتہ کل)</option>
+                <option value="custom" ${!isToday ? 'selected' : ''}>Pick Date (کیلنڈر)</option>
+              </select>
+              <input type="date" id="adminReportDate" value="${dateStr}" onchange="changeReportDate(this.value)" style="padding:2px 6px;font-size:0.85rem;border-radius:6px;background:rgba(255,255,255,0.06);color:var(--text-primary);border:1px solid var(--border);cursor:pointer;">
+            </div>
+
+            <!-- 2. Table / Lounge Dropdown Selector -->
+            <div style="display:flex;align-items:center;gap:6px;background:var(--bg-input);padding:5px 10px;border-radius:8px;border:1px solid var(--border);">
+              <i class="fa-solid fa-gamepad" style="color:var(--neon-gold);font-size:0.9rem;"></i>
+              <select id="reportTopTableSelect" onchange="setTableFilter(this.value)" style="background:transparent;border:none;color:var(--text-primary);font-size:0.85rem;font-weight:700;cursor:pointer;outline:none;">
+                <option value="all" ${currentTableFilter === 'all' ? 'selected' : ''}>All Tables & Lounge (${detailedTables.length})</option>
+                <option value="table 1" ${currentTableFilter === 'table 1' ? 'selected' : ''}>Table 1 (${table1Entries.length})</option>
+                <option value="table 2" ${currentTableFilter === 'table 2' ? 'selected' : ''}>Table 2 (${table2Entries.length})</option>
+                <option value="table 3" ${currentTableFilter === 'table 3' ? 'selected' : ''}>Table 3 (${table3Entries.length})</option>
+                <option value="table 4" ${currentTableFilter === 'table 4' ? 'selected' : ''}>Table 4 (${table4Entries.length})</option>
+                <option value="lounge" ${currentTableFilter === 'lounge' ? 'selected' : ''}>Lounge & Canteen Tabs (${loungeEntries.length})</option>
+              </select>
+            </div>
+
+            <!-- 3. Arrange View Toggle -->
+            <div style="display:flex;align-items:center;background:var(--bg-input);padding:2px;border-radius:8px;border:1px solid var(--border);">
+              <button class="btn btn-sm ${currentTableViewMode === 'grouped' ? 'btn-success' : 'btn-ghost'}" onclick="setTableViewMode('grouped')" style="padding:4px 10px;font-size:0.78rem;" title="Group by Table & Lounge">
+                <i class="fa-solid fa-table-cells-large"></i> Grouped
+              </button>
+              <button class="btn btn-sm ${currentTableViewMode === 'timeline' ? 'btn-success' : 'btn-ghost'}" onclick="setTableViewMode('timeline')" style="padding:4px 10px;font-size:0.78rem;" title="Single Timeline Stream">
+                <i class="fa-solid fa-list-ul"></i> Timeline
+              </button>
+            </div>
+
+            <!-- 4. Action Buttons -->
+            <button class="btn btn-primary btn-sm" onclick="window.print()" title="Print / PDF Daily Report" style="padding:6px 14px;font-weight:700;">
+              <i class="fa-solid fa-print"></i> Print Report
+            </button>
+            <button class="btn btn-ghost btn-sm" onclick="renderReports('${dateStr}')" title="Refresh Data" style="padding:6px 10px;">
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Executive Revenue KPI Grid -->
+      <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));margin-bottom:20px;">
+        <div class="stat-card gold">
+          <div class="stat-icon"><i class="fa-solid fa-crown"></i></div>
+          <div class="stat-value">${formatCurrency(todaySummary.gross_revenue)}</div>
+          <div class="stat-label">Daily Gross Revenue — کل آمدن</div>
+          <div class="stat-sub">Tables (Rs.${parseFloat(todaySummary.table_revenue || 0).toLocaleString()}) + Canteen (Rs.${parseFloat(todaySummary.canteen_revenue || 0).toLocaleString()}) + Wasooli (Rs.${parseFloat(todaySummary.wasooli_revenue || todaySummary.wasooli_collected || 0).toLocaleString()})</div>
+        </div>
+        <div class="stat-card cyan">
+          <div class="stat-icon"><i class="fa-solid fa-gamepad"></i></div>
+          <div class="stat-value">${formatCurrency(todaySummary.table_revenue)}</div>
+          <div class="stat-label">Tables Revenue — ٹیبل آمدن</div>
+          <div class="stat-sub">${detailedTables.length} total table sessions & frames</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-icon"><i class="fa-solid fa-mug-hot"></i></div>
+          <div class="stat-value">${formatCurrency(todaySummary.canteen_revenue)}</div>
+          <div class="stat-label">Canteen Revenue — کینٹین آمدن</div>
+          <div class="stat-sub">${canteenPerf.reduce((a, c) => a + (c.total_sold || 0), 0)} items sold today</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+          <div class="stat-value">${formatCurrency(todaySummary.wasooli_revenue || todaySummary.wasooli_collected || 0)}</div>
+          <div class="stat-label">Wasooli Recovery — ادھار وصولی</div>
+          <div class="stat-sub">${detailedWasooli.length} credit recoveries recorded</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-icon"><i class="fa-solid fa-money-bill-wave"></i></div>
+          <div class="stat-value">${formatCurrency(todaySummary.cash_collected)}</div>
+          <div class="stat-label">Cash in Hand — نقد وصولی</div>
+          <div class="stat-sub">Physical drawer cash (Tables + Canteen + Wasooli)</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-icon"><i class="fa-solid fa-mobile-screen"></i></div>
+          <div class="stat-value">${formatCurrency(todaySummary.online_collected)}</div>
+          <div class="stat-label">Online Transfers — آن لائن</div>
+          <div class="stat-sub">Digital payments (Bank / JazzCash / EasyPaisa)</div>
+        </div>
+        <div class="stat-card red">
+          <div class="stat-icon"><i class="fa-solid fa-book-bookmark"></i></div>
+          <div class="stat-value">${formatCurrency(todaySummary.udhaar_issued)}</div>
+          <div class="stat-label">New Udhaar Granted — نیا ادھار</div>
+          <div class="stat-sub">Unpaid balances recorded today</div>
+        </div>
+      </div>
+
+      <!-- Report Section Tabs -->
+      <div style="display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:20px;overflow-x:auto;padding-bottom:2px;">
+        <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'overview' ? 'active' : ''}" data-tab="overview" onclick="setReportTab('overview')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
+          <i class="fa-solid fa-chart-pie" style="margin-right:4px;"></i> Executive Summary & Shifts
+        </button>
+        <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'tables' ? 'active' : ''}" data-tab="tables" onclick="setReportTab('tables')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
+          <i class="fa-solid fa-gamepad" style="margin-right:4px;"></i> Tables & Lounge Detailed Log (${detailedTables.length})
+        </button>
+        <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'canteen' ? 'active' : ''}" data-tab="canteen" onclick="setReportTab('canteen')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
+          <i class="fa-solid fa-mug-hot" style="margin-right:4px;"></i> Canteen Items & Profit (${canteenPerf.length})
+        </button>
+        <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'wasooli' ? 'active' : ''}" data-tab="wasooli" onclick="setReportTab('wasooli')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
+          <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Wasooli (Recovery) Log (${detailedWasooli.length})
+        </button>
+        <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'receipts' ? 'active' : ''}" data-tab="receipts" onclick="setReportTab('receipts')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
+          <i class="fa-solid fa-image" style="margin-right:4px;"></i> Online Receipts Gallery (${onlineProofs.length})
+        </button>
+        <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'pnl' ? 'active' : ''}" data-tab="pnl" onclick="setReportTab('pnl')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
+          <i class="fa-solid fa-chart-line" style="margin-right:4px;"></i> Monthly P&L
+        </button>
+      </div>
+
+      <!-- ── TAB 1: EXECUTIVE SUMMARY & SHIFTS ──────────────────── -->
+      <div class="report-tab-content" id="rep-tab-overview" style="${currentReportTab === 'overview' ? '' : 'display:none;'}">
+        <!-- Section 1: Per-Table Revenue Breakdown -->
+        <div class="card mb-6">
+          <div class="card-header">
+            <div class="card-title">
+              <span><i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);margin-right:6px;"></i> Per-Table Financial Performance — ہر ٹیبل کی کارکردگی</span>
+            </div>
+          </div>
+          <div class="card-body" style="padding:0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Table</th>
+                  <th>Tier</th>
+                  <th>Single Frames</th>
+                  <th>Double Frames</th>
+                  <th>Century Count</th>
+                  <th>Total Century Mins</th>
+                  <th>Total Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${perTable.map(t => `
+                  <tr>
+                    <td><strong>${t.table_number}</strong></td>
+                    <td><span class="badge ${t.tier === 'premium' ? 'badge-info' : t.tier === 'standard' ? 'badge-success' : 'badge-warning'}">${t.tier?.toUpperCase()}</span></td>
+                    <td><span style="font-weight:700;color:var(--neon-cyan)">${t.single_frames}</span></td>
+                    <td><span style="font-weight:700;color:var(--neon-green)">${t.double_frames}</span></td>
+                    <td><span style="font-weight:700;color:var(--neon-gold)">${t.century_count}</span></td>
+                    <td><span style="color:var(--text-secondary)">${t.century_minutes} mins</span></td>
+                    <td><strong style="color:var(--neon-gold);font-size:1.05rem;">${formatCurrency(t.total_revenue)}</strong></td>
+                  </tr>
+                `).join('')}
+                <tr style="background:#141414;">
+                  <td colspan="6" style="text-align:right;font-weight:800;">Total Table Revenue:</td>
+                  <td><strong style="color:var(--neon-gold);font-size:1.15rem;">${formatCurrency(todaySummary.table_revenue)}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Section 2: Shift Comparison (Zahid Anees vs Hussnain Baloch) -->
+        <div class="card mb-6">
+          <div class="card-header">
+            <div class="card-title">
+              <span><i class="fa-solid fa-scale-balanced" style="color:var(--neon-gold);margin-right:6px;"></i> Shift Performance & Cash Handover — شفٹ موازنہ و کیش ہینڈ اوور</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
+              <!-- Day Shift (Zahid) -->
+              <div style="background:#141414;border:1px solid #282828;border-radius:var(--radius-lg);padding:18px;">
+                <div class="flex justify-between items-center mb-2">
+                  <h3 style="font-size:1.1rem;font-weight:800;color:var(--neon-cyan);"><i class="fa-solid fa-sun" style="margin-right:4px;"></i> Day Shift</h3>
+                  <span class="badge badge-info">${shiftCompare.day?.staff || 'Zahid Anees'}</span>
+                </div>
+                <div class="text-sm text-muted mb-4">8:00 AM → 8:00 PM (12 Hours)</div>
+                
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  <div class="flex justify-between">
+                    <span class="text-secondary">Tables Played:</span>
+                    <strong>${shiftCompare.day?.frames_century || 0} entries</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-secondary">Table Revenue:</span>
+                    <strong>${formatCurrency(shiftCompare.day?.table_revenue)}</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-secondary">Canteen Revenue:</span>
+                    <strong>${formatCurrency(shiftCompare.day?.canteen_revenue)}</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-secondary">Wasooli Recovered:</span>
+                    <strong style="color:var(--neon-green)">+${formatCurrency(shiftCompare.day?.wasooli || 0)}</strong>
+                  </div>
+                  <div class="flex justify-between" style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px;">
+                    <strong style="color:var(--neon-cyan)">Total Collection:</strong>
+                    <strong style="color:var(--neon-gold);font-size:1.15rem;">${formatCurrency(shiftCompare.day?.total)}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Night Shift (Hussnain) -->
+              <div style="background:#141414;border:1px solid #282828;border-radius:var(--radius-lg);padding:18px;">
+                <div class="flex justify-between items-center mb-2">
+                  <h3 style="font-size:1.1rem;font-weight:800;color:var(--neon-purple);"><i class="fa-solid fa-moon" style="margin-right:4px;"></i> Night Shift</h3>
+                  <span class="badge badge-purple">${shiftCompare.night?.staff || 'Hussnain Baloch'}</span>
+                </div>
+                <div class="text-sm text-muted mb-4">8:00 PM → 4:00 AM (8 Hours)</div>
+
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  <div class="flex justify-between">
+                    <span class="text-secondary">Tables Played:</span>
+                    <strong>${shiftCompare.night?.frames_century || 0} entries</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-secondary">Table Revenue:</span>
+                    <strong>${formatCurrency(shiftCompare.night?.table_revenue)}</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-secondary">Canteen Revenue:</span>
+                    <strong>${formatCurrency(shiftCompare.night?.canteen_revenue)}</strong>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-secondary">Wasooli Recovered:</span>
+                    <strong style="color:var(--neon-green)">+${formatCurrency(shiftCompare.night?.wasooli || 0)}</strong>
+                  </div>
+                  <div class="flex justify-between" style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px;">
+                    <strong style="color:var(--neon-purple)">Total Collection:</strong>
+                    <strong style="color:var(--neon-gold);font-size:1.15rem;">${formatCurrency(shiftCompare.night?.total)}</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB 2: TABLES & LOUNGE DETAILED PLAY LOG ───────────── -->
+      <div class="report-tab-content" id="rep-tab-tables" style="${currentReportTab === 'tables' ? '' : 'display:none;'}">
+
+        ${currentTableViewMode === 'grouped' && currentTableFilter === 'all' ? `
+          <!-- ── GROUPED VIEW (TABLE 1, TABLE 2, TABLE 3, TABLE 4, LOUNGE) ── -->
+          
+          <!-- 1. TABLE 1 CARD -->
+          <div class="card mb-6" style="border-left:4px solid var(--neon-cyan);">
+            <div class="card-header" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div class="card-title" style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:1.15rem;font-weight:900;color:var(--neon-cyan);">Table 1</span>
+                <span class="badge badge-info">PREMIUM</span>
+                <span class="badge badge-ghost">${table1Entries.length} Sessions</span>
+              </div>
+              <div style="font-size:0.9rem;">
+                Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(table1Entries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="min-width:140px;">Exact Timestamp</th>
+                    <th>Customer / Match</th>
+                    <th>Plays & Century Interval</th>
+                    <th>Payment</th>
+                    <th>Amount</th>
+                    <th>Staff & Shift</th>
+                    <th style="text-align:center;">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${table1Entries.length === 0 ? `<tr><td colspan="7"><div class="empty-state"><p>No entries for Table 1.</p></div></td></tr>` : table1Entries.map(renderTableEntryRow).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 2. TABLE 2 CARD -->
+          <div class="card mb-6" style="border-left:4px solid var(--neon-cyan);">
+            <div class="card-header" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div class="card-title" style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:1.15rem;font-weight:900;color:var(--neon-cyan);">Table 2</span>
+                <span class="badge badge-info">PREMIUM</span>
+                <span class="badge badge-ghost">${table2Entries.length} Sessions</span>
+              </div>
+              <div style="font-size:0.9rem;">
+                Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(table2Entries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="min-width:140px;">Exact Timestamp</th>
+                    <th>Customer / Match</th>
+                    <th>Plays & Century Interval</th>
+                    <th>Payment</th>
+                    <th>Amount</th>
+                    <th>Staff & Shift</th>
+                    <th style="text-align:center;">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${table2Entries.length === 0 ? `<tr><td colspan="7"><div class="empty-state"><p>No entries for Table 2.</p></div></td></tr>` : table2Entries.map(renderTableEntryRow).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 3. TABLE 3 CARD -->
+          <div class="card mb-6" style="border-left:4px solid var(--neon-green);">
+            <div class="card-header" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div class="card-title" style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:1.15rem;font-weight:900;color:var(--neon-green);">Table 3</span>
+                <span class="badge badge-success">STANDARD</span>
+                <span class="badge badge-ghost">${table3Entries.length} Sessions</span>
+              </div>
+              <div style="font-size:0.9rem;">
+                Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(table3Entries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="min-width:140px;">Exact Timestamp</th>
+                    <th>Customer / Match</th>
+                    <th>Plays & Century Interval</th>
+                    <th>Payment</th>
+                    <th>Amount</th>
+                    <th>Staff & Shift</th>
+                    <th style="text-align:center;">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${table3Entries.length === 0 ? `<tr><td colspan="7"><div class="empty-state"><p>No entries for Table 3.</p></div></td></tr>` : table3Entries.map(renderTableEntryRow).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 4. TABLE 4 CARD -->
+          <div class="card mb-6" style="border-left:4px solid var(--neon-green);">
+            <div class="card-header" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div class="card-title" style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:1.15rem;font-weight:900;color:var(--neon-green);">Table 4</span>
+                <span class="badge badge-success">STANDARD</span>
+                <span class="badge badge-ghost">${table4Entries.length} Sessions</span>
+              </div>
+              <div style="font-size:0.9rem;">
+                Revenue: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(table4Entries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="min-width:140px;">Exact Timestamp</th>
+                    <th>Customer / Match</th>
+                    <th>Plays & Century Interval</th>
+                    <th>Payment</th>
+                    <th>Amount</th>
+                    <th>Staff & Shift</th>
+                    <th style="text-align:center;">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${table4Entries.length === 0 ? `<tr><td colspan="7"><div class="empty-state"><p>No entries for Table 4.</p></div></td></tr>` : table4Entries.map(renderTableEntryRow).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 5. LOUNGE & CANTEEN TABS CARD -->
+          <div class="card mb-6" style="border-left:4px solid var(--neon-purple);">
+            <div class="card-header" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div class="card-title" style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:1.15rem;font-weight:900;color:var(--neon-purple);"><i class="fa-solid fa-couch" style="margin-right:4px;"></i> Lounge & Direct Canteen Tabs</span>
+                <span class="badge badge-purple">CANTEEN & MULTI</span>
+                <span class="badge badge-ghost">${loungeEntries.length} Tabs</span>
+              </div>
+              <div style="font-size:0.9rem;">
+                Total: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(loungeEntries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="min-width:140px;">Exact Timestamp</th>
+                    <th>Customer / Tab Name</th>
+                    <th>Session Items / Orders</th>
+                    <th>Payment</th>
+                    <th>Amount</th>
+                    <th>Staff & Shift</th>
+                    <th style="text-align:center;">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${loungeEntries.length === 0 ? `<tr><td colspan="7"><div class="empty-state"><p>No direct lounge tabs recorded.</p></div></td></tr>` : loungeEntries.map(renderTableEntryRow).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : `
+          <!-- ── TIMELINE / FILTERED VIEW ── -->
+          <div class="card">
+            <div class="card-header" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div class="card-title">
+                <span>
+                  ${currentTableFilter === 'all' ? 'All Tables & Lounge Plays' :
+                    currentTableFilter === 'lounge' ? 'Lounge & Canteen Tabs' :
+                    `${currentTableFilter.toUpperCase()} Plays Log`
+                  } (${activeFilteredEntries.length} entries)
+                </span>
+              </div>
+              <div style="font-size:0.9rem;">
+                Total: <strong style="color:var(--neon-gold);font-size:1.1rem;">${formatCurrency(activeFilteredEntries.reduce((a, e) => a + (e.amount || 0), 0))}</strong>
+              </div>
+            </div>
+            <div class="card-body" style="padding:0">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="min-width:140px;">Exact Timestamp — وقت</th>
+                    <th>Table(s)</th>
+                    <th>Customer / Match</th>
+                    <th>Plays & Exact Century Interval</th>
+                    <th>Payment</th>
+                    <th>Total Amount</th>
+                    <th>Staff & Shift</th>
+                    <th style="text-align:center;">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${activeFilteredEntries.length === 0 ? `
+                    <tr><td colspan="8"><div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-gamepad"></i></div><p>No entries found for ${currentTableFilter}.</p></div></td></tr>
+                  ` : activeFilteredEntries.map(renderTableEntryRow).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `}
+      </div>
+
+      <!-- ── TAB 3: CANTEEN ITEMS & PROFIT REPORT ───────────────── -->
+      <div class="report-tab-content" id="rep-tab-canteen" style="${currentReportTab === 'canteen' ? '' : 'display:none;'}">
+        <!-- Item by Item Profit Margin Table -->
+        <div class="card mb-6">
+          <div class="card-header">
+            <div class="card-title">
+              <span><i class="fa-solid fa-mug-hot" style="color:var(--neon-green);margin-right:6px;"></i> Canteen Product Sales, Cost & Profit Performance</span>
+            </div>
+          </div>
+          <div class="card-body" style="padding:0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>Qty Sold</th>
+                  <th>Sell Price</th>
+                  <th>Wholesale Cost</th>
+                  <th>Unit Profit</th>
+                  <th>Total Profit Earned</th>
+                  <th>Current Stock</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${canteenPerf.map(c => {
+                  const profitUnit = (c.sell_price || 0) - (c.buy_price_unit || 0);
+                  const totalProfit = (c.total_sold || 0) * profitUnit;
+                  return `
+                    <tr>
+                      <td>
+                        <strong>${c.name}</strong>
+                        ${c.name_ur ? `<span class="urdu text-sm" style="color:var(--text-muted)">(${c.name_ur})</span>` : ''}
+                      </td>
+                      <td><span class="badge ${c.category === 'cigarettes' ? 'badge-warning' : 'badge-info'}">${c.category === 'cigarettes' ? 'Cigarettes' : 'Drinks & Water'}</span></td>
+                      <td><strong style="color:var(--neon-cyan);">${c.total_sold} ${c.unit}</strong></td>
+                      <td>Rs. ${c.sell_price}</td>
+                      <td>Rs. ${c.buy_price_unit}</td>
+                      <td><strong style="color:var(--neon-green);">+Rs. ${profitUnit}</strong></td>
+                      <td><strong style="color:var(--neon-gold);font-size:1.05rem;">+Rs. ${totalProfit.toLocaleString()}</strong></td>
+                      <td><span class="badge ${c.stock_quantity <= 5 ? 'badge-danger' : 'badge-success'}">${c.stock_quantity} ${c.unit}</span></td>
+                    </tr>
+                  `;
+                }).join('')}
+                <tr style="background:#141414;">
+                  <td colspan="6" style="text-align:right;font-weight:800;">Total Canteen Profit Earned Today:</td>
+                  <td colspan="2"><strong style="color:var(--neon-green);font-size:1.15rem;">+Rs. ${canteenPerf.reduce((a, c) => a + (c.total_profit || 0), 0).toLocaleString()}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Chronological Canteen Sales Timeline -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <span><i class="fa-solid fa-cart-shopping" style="color:var(--neon-cyan);margin-right:6px;"></i> Canteen Sales Timeline with Exact Timestamps (${detailedCanteen.length} sales)</span>
+            </div>
+          </div>
+          <div class="card-body" style="padding:0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="min-width:140px;">Exact Timestamp — وقت</th>
+                  <th>Item</th>
+                  <th>Rate & Qty</th>
+                  <th>Customer / Tab</th>
+                  <th>Payment</th>
+                  <th>Total Amount</th>
+                  <th>Staff & Shift</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${detailedCanteen.length === 0 ? `
+                  <tr><td colspan="7"><div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-mug-hot"></i></div><p>No canteen sales recorded for ${dateStr}.</p></div></td></tr>
+                ` : detailedCanteen.map(s => `
+                  <tr>
+                    <td>${formatTimeBadge(s.created_at)}</td>
+                    <td><strong>${s.item_name}</strong> ${s.item_name_ur ? `<span class="urdu text-sm">(${s.item_name_ur})</span>` : ''}</td>
+                    <td>
+                      <span style="font-weight:700;color:var(--neon-cyan);">${s.quantity}x</span>
+                      <span style="font-size:0.75rem;color:var(--text-muted);">(@ Rs.${s.unit_price})</span>
+                    </td>
+                    <td>${s.customer_name || 'Walk-in Customer'}</td>
+                    <td>
+                      ${s.payment_method === 'cash' ? '<span class="badge badge-success"><i class="fa-solid fa-money-bill-wave" style="margin-right:3px;"></i> Cash</span>' :
+                        s.payment_method === 'online' ? `
+                          <span class="badge badge-purple" style="cursor:pointer;" onclick="${s.payment_proof_image ? `openLightbox('${s.payment_proof_image}')` : 'toast(\'No receipt\',\'info\')'}">
+                            <i class="fa-solid fa-mobile-screen" style="margin-right:3px;"></i> Online ${s.payment_proof_image ? '<i class="fa-solid fa-image" style="margin-left:3px;"></i>' : ''}
+                          </span>` :
+                        `<span class="badge badge-danger"><i class="fa-solid fa-book-bookmark" style="margin-right:3px;"></i> Udhaar (${s.credit_customer_name || 'Customer'})</span>`
+                      }
+                    </td>
+                    <td><strong style="color:var(--neon-gold);">${formatCurrency(s.total_amount)}</strong></td>
+                    <td>
+                      <div style="font-size:0.8rem;">${s.staff_name || '—'}</div>
+                      <span class="badge ${s.shift === 'night' ? 'badge-purple' : 'badge-info'}" style="font-size:0.68rem;padding:1px 6px;">
+                        ${s.shift === 'night' ? '<i class="fa-solid fa-moon"></i> Night' : '<i class="fa-solid fa-sun"></i> Day'}
+                      </span>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB 4: WASOOLI (RECOVERY) DETAILED LOG ─────────────── -->
+      <div class="report-tab-content" id="rep-tab-wasooli" style="${currentReportTab === 'wasooli' ? '' : 'display:none;'}">
+        <div class="card">
+          <div class="card-header" style="justify-content:space-between;align-items:center;">
+            <div class="card-title">
+              <span><i class="fa-solid fa-hand-holding-dollar" style="color:var(--neon-green);margin-right:6px;"></i> Daily Wasooli (Credit Recovery) Transactions — وصولی لاگ (${detailedWasooli.length})</span>
+            </div>
+            <button class="btn btn-success btn-sm" onclick="openWasooliModal()"><i class="fa-solid fa-plus" style="margin-right:4px;"></i> New Wasooli</button>
+          </div>
+          
+          ${detailedWasooli.length > 0 ? `
+            <div style="padding:12px 16px;background:#141414;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:18px;align-items:center;font-size:0.85rem;">
+              <span>Total Recoveries: <strong style="color:var(--neon-cyan);">${detailedWasooli.length}</strong></span>
+              <span>Total Wasooli Amount: <strong style="color:var(--neon-green);font-size:1.15rem;">+${formatCurrency(detailedWasooli.reduce((a, w) => a + (w.amount || 0), 0))}</strong></span>
+              <span>Cash Wasooli: <strong style="color:var(--neon-gold);">${formatCurrency(detailedWasooli.filter(w => w.payment_method === 'cash').reduce((a, w) => a + (w.amount || 0), 0))}</strong></span>
+              <span>Online Wasooli: <strong style="color:var(--neon-purple);">${formatCurrency(detailedWasooli.filter(w => w.payment_method === 'online').reduce((a, w) => a + (w.amount || 0), 0))}</strong></span>
+            </div>
+          ` : ''}
+
+          <div class="card-body" style="padding:0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="min-width:140px;">Exact Timestamp — وقت</th>
+                  <th>Customer Profile</th>
+                  <th>Phone</th>
+                  <th>Remaining Due</th>
+                  <th>Payment Method</th>
+                  <th>Amount Recovered</th>
+                  <th>Staff & Shift</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${detailedWasooli.length === 0 ? `
+                  <tr><td colspan="8"><div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div><p>No Wasooli recoveries recorded for ${dateStr}.</p></div></td></tr>
+                ` : detailedWasooli.map(w => `
+                  <tr>
+                    <td>${formatTimeBadge(w.created_at)}</td>
+                    <td><strong style="color:var(--neon-green);font-size:0.95rem;"><i class="fa-solid fa-user" style="margin-right:4px;"></i> ${w.customer_name}</strong></td>
+                    <td><span style="color:var(--text-muted);font-size:0.85rem;">${w.customer_phone || '—'}</span></td>
+                    <td><span style="color:var(--neon-red);font-weight:700;">Rs. ${w.customer_remaining_balance || 0}</span></td>
+                    <td>
+                      ${w.payment_method === 'online' ? `
+                        <span class="badge badge-purple" style="cursor:pointer;" onclick="${w.payment_proof_image ? `openLightbox('${w.payment_proof_image}')` : 'toast(\'No receipt\',\'info\')'}">
+                          <i class="fa-solid fa-mobile-screen" style="margin-right:3px;"></i> Online ${w.payment_proof_image ? '<i class="fa-solid fa-image" style="margin-left:3px;"></i>' : ''}
+                        </span>` :
+                        '<span class="badge badge-success"><i class="fa-solid fa-money-bill-wave" style="margin-right:3px;"></i> Cash</span>'
+                      }
+                    </td>
+                    <td><strong style="color:var(--neon-green);font-size:1.05rem;">+${formatCurrency(w.amount)}</strong></td>
+                    <td>
+                      <div style="font-size:0.8rem;">${w.staff_name || '—'}</div>
+                      <span class="badge ${w.staff_shift === 'night' ? 'badge-purple' : 'badge-info'}" style="font-size:0.68rem;padding:1px 6px;">
+                        ${w.staff_shift === 'night' ? '<i class="fa-solid fa-moon"></i> Night' : '<i class="fa-solid fa-sun"></i> Day'}
+                      </span>
+                    </td>
+                    <td><span style="font-size:0.8rem;color:var(--text-muted);">${w.notes || '—'}</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB 5: ONLINE RECEIPTS GALLERY ─────────────────────── -->
+      <div class="report-tab-content" id="rep-tab-receipts" style="${currentReportTab === 'receipts' ? '' : 'display:none;'}">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <span><i class="fa-solid fa-image" style="color:var(--neon-purple);margin-right:6px;"></i> Digital Payment Transfer Screenshots & Proofs (${onlineProofs.length})</span>
+            </div>
+          </div>
+          <div class="card-body">
+            ${onlineProofs.length === 0 ? '<p class="text-muted text-sm">No online transfer screenshot receipts uploaded for this date.</p>' : `
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;">
+                ${onlineProofs.map(p => `
+                  <div style="background:#141414;border:1px solid var(--border);border-radius:var(--radius);padding:10px;text-align:center;cursor:pointer;transition:transform 0.2s;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='none'" onclick="openLightbox('${p.payment_proof_image}')">
+                    <img src="${p.payment_proof_image}" style="width:100%;height:140px;object-fit:cover;border-radius:6px;margin-bottom:8px;border:1px solid #282828;">
+                    <div style="font-weight:800;font-size:0.95rem;color:var(--neon-gold);">${formatCurrency(p.amount)}</div>
+                    <div style="font-size:0.75rem;font-weight:700;color:var(--neon-cyan);margin-top:2px;">${p.customer_name || 'Walk-in'}</div>
+                    <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${formatExactTime(p.created_at)}</div>
+                    <div style="font-size:0.72rem;color:var(--text-secondary);">${p.staff_name || 'Staff'} · ${p.detail || ''}</div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB 6: MONTHLY P&L ────────────────────────────────── -->
+      <div class="report-tab-content" id="rep-tab-pnl" style="${currentReportTab === 'pnl' ? '' : 'display:none;'}">
+        <div class="card mb-6">
+          <div class="card-header">
+            <div class="card-title">
+              <span><i class="fa-solid fa-chart-line" style="color:var(--neon-green);margin-right:6px;"></i> Monthly Profit & Loss Overview (${pnl.month})</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));">
+              <div class="stat-card gold">
+                <div class="stat-value">${formatCurrency(pnl.gross_revenue)}</div>
+                <div class="stat-label">Month Gross Revenue</div>
+                <div class="stat-sub">Tables (Rs.${parseFloat(pnl.table_revenue).toLocaleString()}) + Canteen (Rs.${parseFloat(pnl.canteen_revenue).toLocaleString()})</div>
+              </div>
+              <div class="stat-card red">
+                <div class="stat-value">${formatCurrency(pnl.total_expenses_and_salaries)}</div>
+                <div class="stat-label">Total Expenses & Salaries</div>
+                <div class="stat-sub">Daily restock + Electricity/Bills + Staff Wages</div>
+              </div>
+              <div class="stat-card green">
+                <div class="stat-value" style="color:${pnl.net_profit >= 0 ? 'var(--neon-green)' : 'var(--neon-red)'}">
+                  ${formatCurrency(pnl.net_profit)}
+                </div>
+                <div class="stat-label">Net Club Profit (صاف منافع)</div>
+                <div class="stat-sub">Total gross income minus all operating costs</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    content.innerHTML = `<p class="text-muted">Error loading analytics: ${err.message}</p>`;
+  }
+}
+

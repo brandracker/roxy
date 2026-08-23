@@ -1,0 +1,411 @@
+// server/routes/tables.js — Snooker Tables Counter & Master Session Bill Management
+const express = require('express');
+const db = require('../db/client');
+const { authenticate, requireAdmin } = require('../middleware/auth');
+
+const router = express.Router();
+
+// GET /api/tables — List 4 tables with current rates & today's play stats
+router.get('/', authenticate, async (req, res) => {
+  try {
+    const tablesRes = await db.query('SELECT * FROM snooker_tables WHERE id > 0 ORDER BY id ASC');
+    const tables = tablesRes.results || [];
+
+    // Fetch today's play counts for each table
+    const statsRes = await db.query(`
+      SELECT 
+        table_id,
+        SUM(CASE 
+              WHEN single_frames_count > 0 THEN single_frames_count 
+              WHEN entry_type = 'single_frame' THEN 1 
+              ELSE 0 
+            END) as single_frames_count,
+        SUM(CASE 
+              WHEN double_frames_count > 0 THEN double_frames_count 
+              WHEN entry_type = 'double_frame' THEN 1 
+              ELSE 0 
+            END) as double_frames_count,
+        COUNT(CASE WHEN entry_type = 'century' OR century_minutes > 0 THEN 1 END) as century_count,
+        SUM(CASE WHEN century_minutes > 0 THEN century_minutes ELSE 0 END) as total_century_minutes,
+        SUM(amount) as total_amount
+      FROM table_entries
+      WHERE date(created_at) = date('now')
+      GROUP BY table_id
+    `);
+
+    const statsMap = {};
+    (statsRes.results || []).forEach(s => {
+      statsMap[s.table_id] = s;
+    });
+
+    const enrichedTables = tables.map(t => {
+      const s = statsMap[t.id] || {};
+      const tableObj = {
+        ...t,
+        today_single_frames: s.single_frames_count || 0,
+        today_double_frames: s.double_frames_count || 0,
+        today_century_count: s.century_count || 0,
+        today_century_minutes: s.total_century_minutes || 0,
+      };
+
+      // Only show revenue to admin (Bilal Ahmad)
+      if (req.user.role === 'admin') {
+        tableObj.today_revenue = s.total_amount || 0;
+      }
+
+      return tableObj;
+    });
+
+    res.json({ success: true, data: enrichedTables });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/tables/order — Master Session Bill Generator
+// Handles: Solo/VS match + Multiple Single Frames + Multiple Double Frames + Century Minutes + Multiple Canteen Items in 1 bill
+router.post('/order', authenticate, async (req, res) => {
+  try {
+    const {
+      table_id,
+      match_type = 'solo', // 'solo' | 'vs'
+      player1_name,
+      player2_name,
+      customer_name,
+      single_frames_count = 0,
+      double_frames_count = 0,
+      has_century = false,
+      century_start_time,
+      century_end_time,
+      century_minutes: customMinutes,
+      canteen_items = [], // [{ item_id, quantity }]
+      payment_method = 'cash', // 'cash' | 'online' | 'udhaar' | 'partial'
+      paid_amount,
+      udhaar_amount,
+      payment_proof_image,
+      credit_profile_id,
+      notes
+    } = req.body;
+
+    const shift = req.user.current_shift || 'day';
+
+    // 1. Resolve Table & Rates
+    let table = null;
+    let singleRate = 100;
+    let doubleRate = 200;
+    let centuryRate = 10;
+
+    if (table_id) {
+      const tableRes = await db.query('SELECT * FROM snooker_tables WHERE id = ?', [table_id]);
+      table = tableRes.results?.[0];
+      if (table) {
+        singleRate = table.single_frame_rate;
+        doubleRate = table.double_frame_rate;
+        centuryRate = table.century_rate_per_min;
+      }
+    }
+
+    // 2. Compute Snooker Plays
+    const sCount = parseInt(single_frames_count) || 0;
+    const dCount = parseInt(double_frames_count) || 0;
+    const singleTotal = sCount * singleRate;
+    const doubleTotal = dCount * doubleRate;
+
+    let centMins = 0;
+    let centTotal = 0;
+    if (has_century || customMinutes || (century_start_time && century_end_time)) {
+      if (customMinutes && customMinutes > 0) {
+        centMins = parseInt(customMinutes);
+      } else if (century_start_time && century_end_time) {
+        const [sh, sm] = century_start_time.split(':').map(Number);
+        const [eh, em] = century_end_time.split(':').map(Number);
+        let startTotal = sh * 60 + sm;
+        let endTotal = eh * 60 + em;
+        if (endTotal < startTotal) endTotal += 24 * 60;
+        centMins = Math.max(1, endTotal - startTotal);
+      }
+      centTotal = centMins * centuryRate;
+    }
+
+    const tablePlaysTotal = singleTotal + doubleTotal + centTotal;
+
+    // Determine primary entry_type label
+    let primaryEntryType = 'session_bill';
+    if (sCount > 0 && dCount === 0 && centMins === 0) primaryEntryType = 'single_frame';
+    else if (dCount > 0 && sCount === 0 && centMins === 0) primaryEntryType = 'double_frame';
+    else if (centMins > 0 && sCount === 0 && dCount === 0) primaryEntryType = 'century';
+    else if (tablePlaysTotal === 0) primaryEntryType = 'canteen_only';
+
+    // 3. Compute Canteen Items & Stock Auto-Deduction
+    let canteenTotal = 0;
+    const processedCanteenItems = [];
+
+    for (const ci of canteen_items) {
+      if (!ci.item_id || !ci.quantity || ci.quantity <= 0) continue;
+      const itemRes = await db.query('SELECT * FROM canteen_items WHERE id = ?', [ci.item_id]);
+      const item = itemRes.results?.[0];
+      if (item) {
+        const qty = parseInt(ci.quantity);
+        const itemLineTotal = qty * item.sell_price;
+        canteenTotal += itemLineTotal;
+        processedCanteenItems.push({
+          id: item.id,
+          name: item.name,
+          unit_price: item.sell_price,
+          quantity: qty,
+          total: itemLineTotal
+        });
+      }
+    }
+
+    // 4. Compute Grand Total & Payments
+    const grandTotal = tablePlaysTotal + canteenTotal;
+    if (grandTotal <= 0) {
+      return res.status(400).json({ success: false, message: 'Total bill cannot be Rs. 0. Add table play or canteen items.' });
+    }
+
+    let finalPaid = grandTotal;
+    let finalUdhaar = 0;
+
+    if (payment_method === 'udhaar') {
+      finalPaid = 0;
+      finalUdhaar = grandTotal;
+    } else if (payment_method === 'partial') {
+      finalPaid = paid_amount !== undefined ? parseFloat(paid_amount) : grandTotal;
+      finalUdhaar = udhaar_amount !== undefined ? parseFloat(udhaar_amount) : Math.max(0, grandTotal - finalPaid);
+    }
+
+    const payment_status = finalUdhaar > 0 ? (finalPaid > 0 ? 'partial_udhaar' : 'pending_udhaar') : 'paid';
+
+    // Construct Match Customer Display Name (e.g. "Ahmed vs Ali" or "Ahmed")
+    let finalCustomerName = customer_name || player1_name || 'Walk-in Player';
+    if (match_type === 'vs' && player1_name && player2_name) {
+      finalCustomerName = `${player1_name} vs ${player2_name}`;
+    }
+
+    // Prepare JSON breakdown for invoice printing/viewing
+    const sessionBreakdown = {
+      table_number: table ? table.table_number : 'Counter',
+      match_type,
+      player1_name: player1_name || finalCustomerName,
+      player2_name: player2_name || null,
+      single_frames: { count: sCount, rate: singleRate, total: singleTotal },
+      double_frames: { count: dCount, rate: doubleRate, total: doubleTotal },
+      century: centMins > 0 ? {
+        start: century_start_time,
+        end: century_end_time,
+        minutes: centMins,
+        rate: centuryRate,
+        total: centTotal
+      } : null,
+      table_plays_total: tablePlaysTotal,
+      canteen_items: processedCanteenItems,
+      canteen_total: canteenTotal,
+      grand_total: grandTotal,
+      payment_method,
+      paid_amount: finalPaid,
+      udhaar_amount: finalUdhaar,
+      created_at: new Date().toISOString()
+    };
+
+    // 5. Insert Master Table Entry
+    const entryRes = await db.query(
+      `INSERT INTO table_entries (
+        table_id, staff_id, shift, entry_type,
+        single_frames_count, double_frames_count, match_type, player2_name,
+        century_start_time, century_end_time, century_minutes,
+        amount, paid_amount, udhaar_amount,
+        payment_method, payment_proof_image,
+        customer_name, credit_profile_id, payment_status, session_items_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        table_id || null,
+        req.user.id,
+        shift,
+        primaryEntryType,
+        sCount,
+        dCount,
+        match_type,
+        player2_name || null,
+        centMins > 0 ? (century_start_time || null) : null,
+        centMins > 0 ? (century_end_time || null) : null,
+        centMins,
+        grandTotal,
+        finalPaid,
+        finalUdhaar,
+        payment_method,
+        payment_proof_image || null,
+        finalCustomerName,
+        credit_profile_id || null,
+        payment_status,
+        JSON.stringify(sessionBreakdown)
+      ]
+    );
+
+    const tableEntryId = entryRes.meta?.last_row_id;
+
+    // 6. Record Canteen Sales & Auto-Deduct Stock
+    for (const cItem of processedCanteenItems) {
+      await db.query(
+        'UPDATE canteen_items SET stock_quantity = stock_quantity - ?, updated_at = datetime(\'now\') WHERE id = ?',
+        [cItem.quantity, cItem.id]
+      );
+
+      await db.query(
+        `INSERT INTO canteen_sales (
+          item_id, staff_id, shift, quantity, unit_price,
+          total_amount, payment_method, payment_proof_image,
+          customer_name, credit_profile_id, payment_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          cItem.id,
+          req.user.id,
+          shift,
+          cItem.quantity,
+          cItem.unit_price,
+          cItem.total,
+          payment_method,
+          payment_proof_image || null,
+          finalCustomerName,
+          credit_profile_id || null,
+          payment_status
+        ]
+      );
+    }
+
+    // 7. Handle Udhaar Ledger
+    if (finalUdhaar > 0 && credit_profile_id) {
+      const summaryList = [];
+      if (sCount > 0) summaryList.push(`${sCount}x Single`);
+      if (dCount > 0) summaryList.push(`${dCount}x Double`);
+      if (centMins > 0) summaryList.push(`${centMins}m Century`);
+      processedCanteenItems.forEach(c => summaryList.push(`${c.quantity}x ${c.name}`));
+
+      const notesText = `${table ? table.table_number : 'Bill'} (${finalCustomerName}): ${summaryList.join(', ')} (Paid: Rs.${finalPaid}, Udhaar: Rs.${finalUdhaar})`;
+
+      await db.query(
+        `INSERT INTO credit_transactions (credit_profile_id, staff_id, type, amount, source, reference_id, notes)
+         VALUES (?, ?, 'udhaar', ?, 'table_play', ?, ?)`,
+        [credit_profile_id, req.user.id, finalUdhaar, tableEntryId, notesText]
+      );
+
+      await db.query(
+        `UPDATE credit_profiles 
+         SET total_udhaar = total_udhaar + ?, 
+             remaining_balance = remaining_balance + ?,
+             status = 'pending',
+             updated_at = datetime('now')
+         WHERE id = ?`,
+        [finalUdhaar, finalUdhaar, credit_profile_id]
+      );
+    }
+
+    res.json({
+      success: true,
+      message: `Bill saved: Total Rs. ${grandTotal} (${finalCustomerName}) ✅`,
+      data: {
+        id: tableEntryId,
+        table_number: table ? table.table_number : 'Counter',
+        customer_name: finalCustomerName,
+        grand_total: grandTotal,
+        paid_amount: finalPaid,
+        udhaar_amount: finalUdhaar,
+        breakdown: sessionBreakdown
+      }
+    });
+  } catch (err) {
+    console.error('Session bill error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// GET /api/tables/entries — View table entries log
+router.get('/entries', authenticate, async (req, res) => {
+  try {
+    const { date, shift, table_id, limit = 100 } = req.query;
+    let sql = `
+      SELECT 
+        e.*,
+        t.table_number,
+        t.tier,
+        u.full_name as staff_name,
+        cp.full_name as credit_customer_name,
+        cp.phone as credit_customer_phone
+      FROM table_entries e
+      LEFT JOIN snooker_tables t ON e.table_id = t.id
+      LEFT JOIN users u ON e.staff_id = u.id
+      LEFT JOIN credit_profiles cp ON e.credit_profile_id = cp.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (date && date !== 'all') {
+      sql += ` AND date(e.created_at) = ?`;
+      params.push(date);
+    } else if (!date) {
+      sql += ` AND date(e.created_at) = date('now')`;
+    }
+
+    if (shift && shift !== 'all') {
+      sql += ` AND e.shift = ?`;
+      params.push(shift);
+    }
+
+    if (table_id && table_id !== 'all') {
+      if (table_id === 'lounge') {
+        sql += ` AND (e.table_id IS NULL OR e.table_id = 0)`;
+      } else {
+        sql += ` AND e.table_id = ?`;
+        params.push(parseInt(table_id));
+      }
+    }
+
+    sql += ` ORDER BY e.created_at DESC LIMIT ?`;
+    params.push(parseInt(limit));
+
+    const result = await db.query(sql, params);
+    res.json({ success: true, data: result.results || [] });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// PUT /api/tables/entries/:id — Edit an existing table/counter bill entry
+router.put('/entries/:id', authenticate, async (req, res) => {
+  try {
+    const { amount, customer_name, payment_method, payment_status, shift } = req.body;
+    const entryRes = await db.query('SELECT * FROM table_entries WHERE id = ?', [req.params.id]);
+    const entry = entryRes.results?.[0];
+    if (!entry) return res.status(404).json({ success: false, message: 'Entry not found' });
+
+    const newAmount = amount !== undefined ? parseFloat(amount) : entry.amount;
+    const newName = customer_name !== undefined ? customer_name : entry.customer_name;
+    const newPm = payment_method || entry.payment_method;
+    const newStatus = payment_status || entry.payment_status;
+    const newShift = shift || entry.shift;
+
+    await db.query(
+      `UPDATE table_entries 
+       SET amount = ?, customer_name = ?, payment_method = ?, payment_status = ?, shift = ?
+       WHERE id = ?`,
+      [newAmount, newName, newPm, newStatus, newShift, req.params.id]
+    );
+
+    res.json({ success: true, message: 'Bill entry updated successfully', data: { id: req.params.id, amount: newAmount, customer_name: newName } });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// DELETE /api/tables/entries/:id — Delete a table entry
+router.delete('/entries/:id', authenticate, async (req, res) => {
+  try {
+    await db.query('DELETE FROM table_entries WHERE id = ?', [req.params.id]);
+    res.json({ success: true, message: 'Entry deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+module.exports = router;
+
