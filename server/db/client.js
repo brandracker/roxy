@@ -14,26 +14,27 @@ if (process.env.VERCEL) {
   dbFilePath = tmpPath;
 }
 
+const CF_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
+const CF_API_TOKEN  = process.env.CLOUDFLARE_API_TOKEN;
+const CF_DB_ID      = process.env.CLOUDFLARE_DATABASE_ID;
+
 function isCloudflareEnabled() {
   if (process.env.USE_LOCAL_DB === 'true') return false;
-  const acc = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const tok = process.env.CLOUDFLARE_API_TOKEN;
-  const dbId = process.env.CLOUDFLARE_DATABASE_ID;
   return Boolean(
-    acc && tok && dbId &&
-    !acc.includes('your_cloudflare') &&
-    !tok.includes('your_cloudflare') &&
-    !dbId.includes('your_cloudflare')
+    CF_ACCOUNT_ID && CF_API_TOKEN && CF_DB_ID &&
+    !CF_ACCOUNT_ID.includes('your_cloudflare') &&
+    !CF_API_TOKEN.includes('your_cloudflare') &&
+    !CF_DB_ID.includes('your_cloudflare')
   );
 }
 
 function getBaseUrl() {
-  return `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/d1/database/${process.env.CLOUDFLARE_DATABASE_ID}`;
+  return `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/d1/database/${CF_DB_ID}`;
 }
 
 function getHeaders() {
   return {
-    'Authorization': `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+    'Authorization': `Bearer ${CF_API_TOKEN}`,
     'Content-Type': 'application/json',
   };
 }
