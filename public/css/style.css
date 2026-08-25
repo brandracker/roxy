@@ -513,6 +513,75 @@ img { max-width: 100%; height: auto; display: block; }
   flex-wrap: wrap;
 }
 
+/* ── PWA Install Button in Sidebar ─────────────────── */
+.pwa-install-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin: 6px 12px 10px;
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.12), rgba(6, 182, 212, 0.05));
+  border: 1px solid rgba(2, 132, 199, 0.3);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+.pwa-install-btn:hover {
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.22), rgba(6, 182, 212, 0.12));
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 14px rgba(2, 132, 199, 0.25);
+  transform: translateY(-1px);
+}
+.pwa-install-btn:active {
+  transform: translateY(0);
+}
+
+/* ── Live Club Operational Clock Widget ────────────── */
+.club-clock-widget {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  background: rgba(2, 132, 199, 0.08);
+  border: 1px solid rgba(2, 132, 199, 0.25);
+  border-radius: 20px;
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  transition: all 0.2s ease;
+  user-select: none;
+  max-width: 100%;
+}
+.club-clock-widget:hover {
+  background: rgba(2, 132, 199, 0.16);
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 12px rgba(2, 132, 199, 0.2);
+}
+.club-clock-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 6px #10b981;
+  flex-shrink: 0;
+}
+.club-clock-shift {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--neon-cyan);
+  font-family: sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
 /* Content Body */
 .content-body {
   padding: 22px 24px 40px;
@@ -1641,4 +1710,21 @@ select option { background: var(--bg-card); color: var(--text-primary); }
     width: 48px;
     height: 48px;
   }
+
+  .club-clock-widget {
+    font-size: 0.72rem;
+    padding: 4px 8px;
+    gap: 5px;
+  }
+  .club-clock-widget #clubClockDisplay {
+    max-width: 155px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pwa-install-btn {
+    margin: 4px 8px 8px;
+    padding: 8px 10px;
+  }
 }
+

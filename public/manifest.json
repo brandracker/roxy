@@ -1,25 +1,57 @@
 {
   "name": "Roxy Snooker Club",
   "short_name": "Roxy Snooker",
-  "description": "Professional Snooker Club & POS System — Owner: Bilal Ahmad",
+  "description": "Professional Snooker Club & POS Management System — Owner: Bilal Ahmad",
   "start_url": "/",
-  "id": "/",
+  "scope": "/",
+  "id": "roxy-snooker-app",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "display_override": ["standalone", "window-controls-overlay", "minimal-ui"],
+  "background_color": "#0a0e17",
+  "theme_color": "#0a0e17",
   "orientation": "any",
+  "categories": ["business", "productivity", "utilities"],
   "icons": [
     {
       "src": "/assets/roxy_logo.jpg",
       "sizes": "192x192",
       "type": "image/jpeg",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/assets/roxy_logo.jpg",
       "sizes": "512x512",
       "type": "image/jpeg",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/roxy_logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Counter POS",
+      "short_name": "Tables",
+      "description": "Open Counter POS for frame entry",
+      "url": "/",
+      "icons": [{ "src": "/assets/roxy_logo.jpg", "sizes": "192x192" }]
+    },
+    {
+      "name": "Canteen POS",
+      "short_name": "Canteen",
+      "description": "Quick sell cigarettes & drinks",
+      "url": "/#canteen",
+      "icons": [{ "src": "/assets/roxy_logo.jpg", "sizes": "192x192" }]
+    },
+    {
+      "name": "Daily Reports",
+      "short_name": "Reports",
+      "description": "View daily revenue & shift summaries",
+      "url": "/#reports",
+      "icons": [{ "src": "/assets/roxy_logo.jpg", "sizes": "192x192" }]
     }
   ]
 }

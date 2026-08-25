@@ -515,6 +515,17 @@ const RoxyClock = {
     return `${dateStr} · ${timeStr}`;
   },
 
+  getClubCompactFormatted() {
+    const d = this.getNow();
+    const dateStr = d.toLocaleDateString('en-PK', {
+      timeZone: 'Asia/Karachi',
+      day: '2-digit',
+      month: 'short'
+    });
+    const timeStr = this.getClubTimeFormatted12h();
+    return `${dateStr} · ${timeStr}`;
+  },
+
   getOperationalShift() {
     const d = this.getNow();
     const hr = parseInt(new Intl.DateTimeFormat('en-US', {
@@ -530,7 +541,8 @@ const RoxyClock = {
     const badge = document.getElementById('clubClockShiftBadge');
     const dot = document.getElementById('clubClockLiveDot');
     if (disp) {
-      disp.textContent = this.getClubFullFormatted();
+      const isNarrow = window.innerWidth < 640;
+      disp.textContent = isNarrow ? this.getClubCompactFormatted() : this.getClubFullFormatted();
     }
     const shift = this.getOperationalShift();
     if (badge) {
@@ -691,11 +703,30 @@ window.submitCustomDateCalibration = function() {
 
 // ── PWA Installation & Service Worker ─────────────────────────
 let deferredPwaPrompt = null;
+
+function checkPwaDisplayMode() {
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const pwaBtn = document.getElementById('pwaInstallBtn');
+  if (pwaBtn) {
+    if (isStandalone) {
+      pwaBtn.style.display = 'none'; // Inside installed PWA app -> clean view without redundant button
+    } else {
+      pwaBtn.style.display = 'flex'; // Inside browser tab -> show 1-click install button
+    }
+  }
+}
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPwaPrompt = e;
+  checkPwaDisplayMode();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPwaPrompt = null;
   const pwaBtn = document.getElementById('pwaInstallBtn');
-  if (pwaBtn) pwaBtn.style.display = 'flex';
+  if (pwaBtn) pwaBtn.style.display = 'none';
+  toast('Roxy Snooker App installed successfully! 🎉📱', 'success');
 });
 
 window.installPwaApp = async function() {
@@ -714,6 +745,7 @@ window.installPwaApp = async function() {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
+    checkPwaDisplayMode();
     navigator.serviceWorker.register('/sw.js?v=50.0').then(reg => {
       reg.update().catch(() => {});
     }).catch(err => {
@@ -721,4 +753,5 @@ if ('serviceWorker' in navigator) {
     });
   });
 }
+
 
