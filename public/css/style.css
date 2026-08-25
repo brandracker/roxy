@@ -454,22 +454,28 @@ img { max-width: 100%; height: auto; display: block; }
 .top-header {
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
-  padding: 14px 24px;
+  padding: 10px 18px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   position: sticky;
   top: 0;
   z-index: 50;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  gap: 14px;
-  flex-wrap: wrap;
+  gap: 8px;
+}
+.header-main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
 }
 .header-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+  flex: 1;
 }
 .header-title-wrap {
   min-width: 0;
@@ -495,30 +501,42 @@ img { max-width: 100%; height: auto; display: block; }
   box-shadow: 0 0 10px rgba(2, 132, 199, 0.3);
 }
 .page-title {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 800;
   letter-spacing: -0.2px;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.2;
 }
 .page-subtitle {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
   margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .header-right {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.theme-toggle-btn {
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
 }
 .page-actions-wrap {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  width: 100%;
 }
 
 /* ── PWA Install Button in Sidebar ─────────────────── */
@@ -641,6 +659,100 @@ img { max-width: 100%; height: auto; display: block; }
 }
 .mobile-nav-btn:active {
   transform: scale(0.92);
+}
+
+/* ── Counter POS Compact Toolbar (Filters & Actions) ─── */
+.pos-toolbar-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.pos-filters-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+.pos-filters-row::-webkit-scrollbar {
+  height: 3px;
+}
+.pos-filters-row::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+.pos-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-input);
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  height: 34px;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease;
+}
+.pos-filter-chip:hover {
+  border-color: var(--neon-cyan);
+}
+.pos-filter-chip select,
+.pos-filter-chip input {
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-primary) !important;
+  font-size: 0.8rem !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  outline: none !important;
+  padding: 0 !important;
+}
+.pos-refresh-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.pos-refresh-btn:hover {
+  color: var(--neon-cyan);
+  border-color: var(--neon-cyan);
+}
+.pos-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.pos-action-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.pos-action-btn i {
+  font-size: 0.85rem;
+  flex-shrink: 0;
 }
 
 /* Content Body */
@@ -1692,28 +1804,34 @@ body.pwa-mode .pwa-install-btn {
 
 @media (max-width: 768px) {
   .top-header {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 10px 14px;
-    gap: 10px;
+    padding: 8px 12px;
+    gap: 8px;
   }
-  .header-left {
-    justify-content: space-between;
-    width: 100%;
+  .header-main-bar {
+    gap: 8px;
+  }
+  .page-title {
+    font-size: 1.05rem;
+  }
+  .page-subtitle {
+    display: none !important; /* Hide long subtitle on mobile to save vertical space */
   }
   .header-right {
-    width: 100%;
+    gap: 6px;
+  }
+  .theme-toggle-btn {
+    padding: 5px 8px;
+    border-radius: 8px;
+  }
+  .theme-toggle-btn #themeToggleText {
+    display: none !important; /* Icon-only on mobile */
   }
   .page-actions-wrap {
     width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
-    flex-wrap: nowrap;
     gap: 6px;
   }
-  .page-actions-wrap > * {
-    flex-shrink: 0;
+  .pos-action-btn span {
+    font-size: 0.74rem;
   }
 
   .form-row {

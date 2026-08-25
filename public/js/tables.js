@@ -91,52 +91,61 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
   const isToday = dateVal === new Date().toISOString().split('T')[0];
 
   document.getElementById('pageActions').innerHTML = `
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-      <!-- 1. Dropdown Calendar & Date Selector on Top -->
-      <div style="display:flex;align-items:center;gap:6px;background:var(--bg-input);padding:4px 8px;border-radius:8px;border:1px solid var(--border);">
-        <i class="fa-solid fa-calendar-day" style="color:var(--neon-cyan);font-size:0.9rem;"></i>
-        <select id="tableQuickDateSelect" onchange="handleTableQuickDate(this.value)" style="background:transparent;border:none;color:var(--text-primary);font-size:0.85rem;font-weight:700;cursor:pointer;outline:none;">
-          <option value="today" ${isToday ? 'selected' : ''}>Today</option>
-          <option value="yesterday">Yesterday</option>
-          <option value="custom" ${!isToday ? 'selected' : ''}>Pick Date</option>
-        </select>
-        <input type="date" id="tableFilterDate" value="${dateVal}" onchange="filterTableEntries()" style="padding:2px 6px;font-size:0.85rem;border-radius:6px;background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border);cursor:pointer;">
+    <div class="pos-toolbar-container">
+      <!-- Row 1: Compact Filter Chips & Refresh -->
+      <div class="pos-filters-row">
+        <!-- Date Selector Chip -->
+        <div class="pos-filter-chip">
+          <i class="fa-solid fa-calendar-day" style="color:var(--neon-cyan);font-size:0.82rem;"></i>
+          <select id="tableQuickDateSelect" onchange="handleTableQuickDate(this.value)">
+            <option value="today" ${isToday ? 'selected' : ''}>Today</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="custom" ${!isToday ? 'selected' : ''}>Pick Date</option>
+          </select>
+          <input type="date" id="tableFilterDate" value="${dateVal}" onchange="filterTableEntries()" style="font-size:0.75rem;max-width:98px;">
+        </div>
+
+        <!-- Shift Filter Chip -->
+        <div class="pos-filter-chip">
+          <i class="fa-solid fa-clock" style="color:var(--neon-gold);font-size:0.82rem;"></i>
+          <select id="tableFilterShift" onchange="filterTableEntries()">
+            <option value="all" ${selectedShift === 'all' ? 'selected' : ''}>All Shifts</option>
+            <option value="day" ${selectedShift === 'day' ? 'selected' : ''}>☀️ Day</option>
+            <option value="night" ${selectedShift === 'night' ? 'selected' : ''}>🌙 Night</option>
+          </select>
+        </div>
+
+        <!-- Table Filter Chip -->
+        <div class="pos-filter-chip">
+          <i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);font-size:0.82rem;"></i>
+          <select id="tableFilterTable" onchange="filterTableEntries()">
+            <option value="all" ${selectedTableId === 'all' ? 'selected' : ''}>All Tables</option>
+            <option value="1" ${selectedTableId == '1' ? 'selected' : ''}>Table 1</option>
+            <option value="2" ${selectedTableId == '2' ? 'selected' : ''}>Table 2</option>
+            <option value="3" ${selectedTableId == '3' ? 'selected' : ''}>Table 3</option>
+            <option value="4" ${selectedTableId == '4' ? 'selected' : ''}>Table 4</option>
+            <option value="lounge" ${selectedTableId === 'lounge' ? 'selected' : ''}>Lounge / Tabs</option>
+          </select>
+        </div>
+
+        <!-- Refresh Button -->
+        <button class="pos-refresh-btn" onclick="renderTables()" title="Refresh Tables POS">
+          <i class="fa-solid fa-rotate-right"></i>
+        </button>
       </div>
 
-      <!-- 2. Shift Dropdown Selector on Top -->
-      <div style="display:flex;align-items:center;gap:6px;background:var(--bg-input);padding:4px 8px;border-radius:8px;border:1px solid var(--border);">
-        <i class="fa-solid fa-clock" style="color:var(--neon-gold);font-size:0.9rem;"></i>
-        <select id="tableFilterShift" onchange="filterTableEntries()" style="background:transparent;border:none;color:var(--text-primary);font-size:0.85rem;font-weight:700;cursor:pointer;outline:none;">
-          <option value="all" ${selectedShift === 'all' ? 'selected' : ''}>All Shifts</option>
-          <option value="day" ${selectedShift === 'day' ? 'selected' : ''}>Day Shift (8 AM - 8 PM)</option>
-          <option value="night" ${selectedShift === 'night' ? 'selected' : ''}>Night Shift (8 PM - 4 AM)</option>
-        </select>
+      <!-- Row 2: Streamlined POS Quick Action Buttons -->
+      <div class="pos-actions-row">
+        <button class="btn btn-success btn-sm pos-action-btn" onclick="openWasooliModal()" title="Record Customer Wasooli">
+          <i class="fa-solid fa-hand-holding-dollar"></i> <span>Receive Wasooli</span>
+        </button>
+        <button class="btn btn-primary btn-sm pos-action-btn" onclick="openAddShiftExpenseModal()" title="Record Shift Expense / Restock">
+          <i class="fa-solid fa-receipt"></i> <span>Shift Expense</span>
+        </button>
+        <button class="btn btn-outline btn-sm pos-action-btn" onclick="openMasterBillModal(1)" title="Generate Multi-Table Checkout Bill">
+          <i class="fa-solid fa-file-invoice"></i> <span>Instant Bill</span>
+        </button>
       </div>
-
-      <!-- 3. Table Dropdown Selector on Top -->
-      <div style="display:flex;align-items:center;gap:6px;background:var(--bg-input);padding:4px 8px;border-radius:8px;border:1px solid var(--border);">
-        <i class="fa-solid fa-gamepad" style="color:var(--neon-cyan);font-size:0.88rem;"></i>
-        <select id="tableFilterTable" onchange="filterTableEntries()" style="background:transparent;border:none;color:var(--text-primary);font-size:0.85rem;font-weight:700;cursor:pointer;outline:none;">
-          <option value="all" ${selectedTableId === 'all' ? 'selected' : ''}>All Tables & Lounge</option>
-          <option value="1" ${selectedTableId == '1' ? 'selected' : ''}>Table 1</option>
-          <option value="2" ${selectedTableId == '2' ? 'selected' : ''}>Table 2</option>
-          <option value="3" ${selectedTableId == '3' ? 'selected' : ''}>Table 3</option>
-          <option value="4" ${selectedTableId == '4' ? 'selected' : ''}>Table 4</option>
-          <option value="lounge" ${selectedTableId === 'lounge' ? 'selected' : ''}>Lounge & Canteen Tabs</option>
-        </select>
-      </div>
-
-      <!-- 4. Action Buttons -->
-      <button class="btn btn-primary btn-sm" onclick="openAddShiftExpenseModal()" style="font-weight:700;">
-        <i class="fa-solid fa-receipt" style="margin-right:4px;"></i> Shift Expense
-      </button>
-      <button class="btn btn-success btn-sm" onclick="openWasooliModal()" style="font-weight:700;">
-        <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Receive Wasooli
-      </button>
-      <button class="btn btn-outline btn-sm" onclick="openMasterBillModal(1)">
-        <i class="fa-solid fa-file-invoice" style="margin-right:4px;"></i> Instant Bill
-      </button>
-      <button class="btn btn-ghost btn-sm" onclick="renderTables()" title="Refresh"><i class="fa-solid fa-rotate-right"></i></button>
     </div>
   `;
 
