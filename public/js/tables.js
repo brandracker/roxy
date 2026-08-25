@@ -709,7 +709,6 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                         </td>
                         <td style="text-align:center;">
                           ${(() => {
-                            const user = getUser();
                             const entryDate = e.created_at ? e.created_at.split(' ')[0] : '';
                             const isPastDate = entryDate !== new Date().toISOString().split('T')[0];
                             const canEditOrDelete = user?.role === 'admin' || !isPastDate;
@@ -887,7 +886,6 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                   canteenLines.push(parsed.canteen_items.map(c => `${c.quantity}x ${c.name}`).join(', '));
                 }
 
-                const user = getUser();
                 const entryDate = e.created_at ? e.created_at.split(' ')[0] : '';
                 const isPastDate = entryDate !== new Date().toISOString().split('T')[0];
                 const canEditOrDelete = user?.role === 'admin' || !isPastDate;
