@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/assets/roxy_logo.jpg">
   <!-- FontAwesome 6 Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/css/style.css?v=45.0">
+  <link rel="stylesheet" href="/css/style.css?v=46.0">
 </head>
 <body>
 
@@ -107,9 +107,13 @@
       </div>
 
       <div class="nav-section-title admin-only hidden" style="margin-top:10px;">Administration</div>
-      <div class="nav-item admin-only hidden" data-page="expenses" onclick="navigate('expenses')">
+      <div class="nav-item" data-page="expenses" onclick="navigate('expenses')">
         <span class="nav-icon"><i class="fa-solid fa-wallet"></i></span>
-        <span class="lang-label"><span class="en">Expenses & Salaries</span></span>
+        <span class="lang-label"><span class="en">Expenses & Restock</span></span>
+      </div>
+      <div class="nav-item admin-only hidden" data-page="time-settings" onclick="openClubTimeCalibrationModal()">
+        <span class="nav-icon"><i class="fa-solid fa-clock-rotate-left"></i></span>
+        <span class="lang-label"><span class="en">Time & Date Settings</span></span>
       </div>
       <div class="nav-item admin-only hidden" data-page="users" onclick="navigate('users')">
         <span class="nav-icon"><i class="fa-solid fa-users-gear"></i></span>
@@ -151,6 +155,14 @@
         </div>
       </div>
       <div class="header-right">
+        <!-- Live Club Operational Clock & Calibration Widget -->
+        <div id="clubClockWidget" class="club-clock-widget" onclick="openClubTimeCalibrationModal()" title="Club Time (Pakistan PKT) · Click to Calibrate / Adjust" style="display:flex;align-items:center;gap:8px;padding:5px 12px;background:rgba(2,132,199,0.08);border:1px solid rgba(2,132,199,0.25);border-radius:20px;cursor:pointer;font-family:monospace;font-size:0.8rem;font-weight:700;color:var(--text-primary);transition:all 0.2s;">
+          <span id="clubClockLiveDot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 6px #10b981;"></span>
+          <i class="fa-regular fa-clock" style="color:var(--neon-cyan);"></i>
+          <span id="clubClockDisplay">PKT ...</span>
+          <span id="clubClockShiftBadge" style="font-size:0.65rem;padding:2px 6px;border-radius:8px;background:var(--card-bg);border:1px solid var(--border-color);color:var(--neon-cyan);font-family:sans-serif;">DAY</span>
+        </div>
+
         <button id="themeToggleBtn" onclick="toggleTheme()" class="btn btn-outline btn-sm" title="Toggle Light / Dark Mode" style="border-radius:20px;padding:6px 12px;font-size:0.8rem;gap:6px;">
           <i class="fa-solid fa-moon" id="themeToggleIcon"></i> <span id="themeToggleText">Dark Mode</span>
         </button>
@@ -180,27 +192,43 @@
   </div>
 </div>
 
-<!-- Image Lightbox for Online Transfer Screenshots -->
+<!-- Image Lightbox for Online Transfer Screenshots & Receipts -->
 <div class="image-lightbox" id="imageLightbox" onclick="closeLightbox(event)">
-  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
-  <img id="lightboxImage" src="" alt="Payment Screenshot Receipt">
+  <div class="lightbox-dialog" onclick="event.stopPropagation()">
+    <div class="lightbox-header">
+      <div class="lightbox-title">
+        <i class="fa-solid fa-file-invoice-dollar" style="color:var(--primary);"></i>
+        <span id="lightboxTitle">Online Payment Screenshot Receipt</span>
+      </div>
+      <button class="lightbox-close-btn" onclick="closeLightbox()" title="Close Screenshot">✕</button>
+    </div>
+    <div class="lightbox-body">
+      <img id="lightboxImage" src="" alt="Payment Screenshot Receipt">
+    </div>
+    <div class="lightbox-footer">
+      <a id="lightboxDownloadBtn" href="#" download="roxy-payment-receipt.png" class="btn btn-primary btn-sm" target="_blank">
+        <i class="fa-solid fa-download"></i> Download / Save Image
+      </a>
+      <button class="btn btn-ghost btn-sm" onclick="closeLightbox()">Close</button>
+    </div>
+  </div>
 </div>
 
 <!-- Toast Notifications -->
 <div class="toast-container" id="toastContainer"></div>
 
 <!-- Client Scripts -->
-<script src="/js/sync.js?v=45.0"></script>
-<script src="/js/app.js?v=45.0"></script>
-<script src="/js/auth.js?v=45.0"></script>
-<script src="/js/tables.js?v=45.0"></script>
-<script src="/js/canteen.js?v=45.0"></script>
-<script src="/js/credit.js?v=45.0"></script>
-<script src="/js/reminders.js?v=45.0"></script>
-<script src="/js/inventory.js?v=45.0"></script>
-<script src="/js/reports.js?v=45.0"></script>
-<script src="/js/expenses.js?v=45.0"></script>
-<script src="/js/users.js?v=45.0"></script>
+<script src="/js/sync.js?v=49.0"></script>
+<script src="/js/app.js?v=49.0"></script>
+<script src="/js/auth.js?v=49.0"></script>
+<script src="/js/tables.js?v=49.0"></script>
+<script src="/js/canteen.js?v=49.0"></script>
+<script src="/js/credit.js?v=49.0"></script>
+<script src="/js/reminders.js?v=49.0"></script>
+<script src="/js/inventory.js?v=49.0"></script>
+<script src="/js/reports.js?v=49.0"></script>
+<script src="/js/expenses.js?v=49.0"></script>
+<script src="/js/users.js?v=49.0"></script>
 
 </body>
 </html>

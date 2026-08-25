@@ -146,16 +146,25 @@ function closeModal(e) {
   }
 }
 
-// ── Image Lightbox ────────────────────────────────────────
-function openLightbox(imgSrc) {
-  if (!imgSrc) return;
-  document.getElementById('lightboxImg').src = imgSrc;
-  document.getElementById('imageLightbox').classList.add('open');
+// ── Image Lightbox (Admin & Staff Screenshot Preview) ─────
+function openLightbox(imgSrc, title = 'Online Payment Screenshot Receipt') {
+  if (!imgSrc) {
+    return toast('No screenshot attached for this transaction', 'info');
+  }
+  const img = document.getElementById('lightboxImage') || document.getElementById('lightboxImg');
+  if (img) img.src = imgSrc;
+  const titleEl = document.getElementById('lightboxTitle');
+  if (titleEl) titleEl.textContent = title;
+  const dlBtn = document.getElementById('lightboxDownloadBtn');
+  if (dlBtn) dlBtn.href = imgSrc;
+  const box = document.getElementById('imageLightbox');
+  if (box) box.classList.add('open');
 }
 
 function closeLightbox(e) {
-  if (!e || e.target === document.getElementById('imageLightbox') || e.target.tagName === 'BUTTON') {
-    document.getElementById('imageLightbox').classList.remove('open');
+  if (!e || e.target === document.getElementById('imageLightbox') || e.target.classList.contains('lightbox-close-btn') || e.target.tagName === 'BUTTON') {
+    const box = document.getElementById('imageLightbox');
+    if (box) box.classList.remove('open');
   }
 }
 
@@ -433,6 +442,253 @@ window.submitCanteenQuickCustomer = function() {
   window.submitQuickCustomer('canteenCreditProfileId');
 };
 
+// ── Club Operational Time Engine (Client Ticking Clock & Server Sync) ──
+const RoxyClock = {
+  offsetMs: 0,
+  autoSync: true,
+  timezone: 'Asia/Karachi',
+  lastServerFetch: 0,
+
+  init() {
+    this.fetchStatus();
+    setInterval(() => this.tick(), 1000);
+    // Re-sync with server every 2 minutes
+    setInterval(() => this.fetchStatus(), 120000);
+  },
+
+  async fetchStatus() {
+    try {
+      const res = await http('GET', '/settings/time');
+      if (res?.success && res.data) {
+        this.offsetMs = res.data.time_offset_ms || 0;
+        this.autoSync = res.data.auto_sync;
+        this.timezone = res.data.timezone || 'Asia/Karachi';
+        this.lastServerFetch = Date.now();
+        this.tick();
+      }
+    } catch (e) {
+      console.warn('RoxyClock sync error:', e);
+    }
+  },
+
+  // Returns Date object calibrated to Pakistan Club Time
+  getNow() {
+    const localUtc = Date.now();
+    return new Date(localUtc + this.offsetMs);
+  },
+
+  getClubDateString() {
+    const d = this.getNow();
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Karachi',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(d);
+    const year = parts.find(p => p.type === 'year')?.value;
+    const month = parts.find(p => p.type === 'month')?.value;
+    const day = parts.find(p => p.type === 'day')?.value;
+    return `${year}-${month}-${day}`;
+  },
+
+  getClubTimeFormatted12h() {
+    const d = this.getNow();
+    return d.toLocaleTimeString('en-PK', {
+      timeZone: 'Asia/Karachi',
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true
+    });
+  },
+
+  getClubFullFormatted() {
+    const d = this.getNow();
+    const dateStr = d.toLocaleDateString('en-PK', {
+      timeZone: 'Asia/Karachi',
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+    const timeStr = this.getClubTimeFormatted12h();
+    return `${dateStr} · ${timeStr}`;
+  },
+
+  getOperationalShift() {
+    const d = this.getNow();
+    const hr = parseInt(new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Karachi',
+      hour: 'numeric',
+      hour12: false
+    }).format(d));
+    return (hr >= 8 && hr < 20) ? 'day' : 'night';
+  },
+
+  tick() {
+    const disp = document.getElementById('clubClockDisplay');
+    const badge = document.getElementById('clubClockShiftBadge');
+    const dot = document.getElementById('clubClockLiveDot');
+    if (disp) {
+      disp.textContent = this.getClubFullFormatted();
+    }
+    const shift = this.getOperationalShift();
+    if (badge) {
+      badge.textContent = shift === 'day' ? '☀️ DAY' : '🌙 NIGHT';
+      badge.style.color = shift === 'day' ? 'var(--neon-cyan)' : 'var(--neon-amber)';
+    }
+    if (dot) {
+      dot.style.background = this.autoSync ? '#10b981' : '#f59e0b';
+      dot.style.boxShadow = this.autoSync ? '0 0 6px #10b981' : '0 0 6px #f59e0b';
+    }
+  }
+};
+
+window.RoxyClock = RoxyClock;
+RoxyClock.init();
+
+// ── Admin Club Date & Time Calibration Modal ─────────────────
+window.openClubTimeCalibrationModal = async function() {
+  const user = getUser();
+  const isAdmin = user && user.role === 'admin';
+
+  let statusData = {
+    timezone: 'Asia/Karachi (PKT)',
+    time_offset_minutes: 0,
+    auto_sync: true,
+    live_club_time: RoxyClock.getClubFullFormatted(),
+    live_club_date: RoxyClock.getClubDateString(),
+    shift: RoxyClock.getOperationalShift()
+  };
+
+  try {
+    const res = await http('GET', '/settings/time');
+    if (res?.success && res.data) {
+      statusData = res.data;
+    }
+  } catch(e){}
+
+  const isAuto = statusData.auto_sync;
+  const offsetMins = statusData.time_offset_minutes || 0;
+
+  const bodyHtml = `
+    <div style="display:flex;flex-direction:column;gap:18px;">
+      <!-- Current Live Operational Status Card -->
+      <div style="background:var(--card-bg);border:1px solid ${isAuto ? 'rgba(16,185,129,0.3)' : 'rgba(245,158,11,0.3)'};border-radius:12px;padding:16px;box-shadow:var(--shadow-sm);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${isAuto ? '#10b981' : '#f59e0b'};box-shadow:0 0 8px ${isAuto ? '#10b981' : '#f59e0b'};"></span>
+            <span style="font-weight:800;font-size:0.95rem;color:var(--text-primary);">Club Operational Clock</span>
+          </div>
+          <span class="badge ${isAuto ? 'badge-success' : 'badge-warning'}" style="font-size:0.72rem;padding:3px 8px;">
+            ${isAuto ? '🟢 Live PKT Sync' : '⚙️ Custom Calibrated'}
+          </span>
+        </div>
+
+        <div style="font-family:monospace;font-size:1.35rem;font-weight:900;color:var(--neon-cyan);letter-spacing:0.5px;text-align:center;padding:12px 0;background:rgba(2,132,199,0.06);border-radius:10px;border:1px solid rgba(2,132,199,0.15);margin-bottom:10px;" id="modalLiveClockPreview">
+          ${statusData.live_club_time}
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:0.8rem;color:var(--text-muted);">
+          <div><i class="fa-solid fa-earth-asia" style="color:var(--neon-cyan);margin-right:4px;"></i> Timezone: <strong style="color:var(--text-primary);">${statusData.timezone}</strong></div>
+          <div><i class="fa-solid fa-business-time" style="color:var(--neon-cyan);margin-right:4px;"></i> Active Shift: <strong style="color:var(--neon-cyan);text-transform:uppercase;">${statusData.shift}</strong></div>
+          <div><i class="fa-solid fa-sliders" style="color:var(--neon-cyan);margin-right:4px;"></i> Offset: <strong style="color:var(--text-primary);">${offsetMins > 0 ? '+' : ''}${offsetMins} mins</strong></div>
+          <div><i class="fa-solid fa-calendar-day" style="color:var(--neon-cyan);margin-right:4px;"></i> System Date: <strong style="color:var(--text-primary);">${statusData.live_club_date}</strong></div>
+        </div>
+      </div>
+
+      ${!isAdmin ? `
+        <div class="alert alert-info" style="font-size:0.82rem;padding:10px 14px;border-radius:8px;">
+          <i class="fa-solid fa-circle-info" style="margin-right:6px;"></i>
+          <strong>Staff View Only:</strong> All bills, stopwatches, canteen sales and daily reports automatically synchronize with the Club Owner's calibrated time feed.
+        </div>
+      ` : `
+        <!-- Admin Adjustment Controls -->
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <label style="font-weight:700;font-size:0.88rem;color:var(--text-primary);margin:0;">Quick Quick Shifts / Calibration</label>
+            <button class="btn btn-sm btn-outline" onclick="applyTimeCalibration({ sync_live: true })" style="font-size:0.78rem;color:#10b981;border-color:rgba(16,185,129,0.3);padding:4px 10px;">
+              <i class="fa-solid fa-rotate" style="margin-right:4px;"></i> Reset to Live PKT
+            </button>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button class="btn btn-sm btn-ghost" onclick="applyTimeCalibration({ adjust_minutes: -60 })" style="flex:1;min-width:70px;border:1px solid var(--border-color);font-size:0.78rem;">-1 Hour</button>
+            <button class="btn btn-sm btn-ghost" onclick="applyTimeCalibration({ adjust_minutes: -15 })" style="flex:1;min-width:70px;border:1px solid var(--border-color);font-size:0.78rem;">-15 Mins</button>
+            <button class="btn btn-sm btn-ghost" onclick="applyTimeCalibration({ adjust_minutes: 15 })" style="flex:1;min-width:70px;border:1px solid var(--border-color);font-size:0.78rem;">+15 Mins</button>
+            <button class="btn btn-sm btn-ghost" onclick="applyTimeCalibration({ adjust_minutes: 60 })" style="flex:1;min-width:70px;border:1px solid var(--border-color);font-size:0.78rem;">+1 Hour</button>
+            <button class="btn btn-sm btn-ghost" onclick="applyTimeCalibration({ adjust_minutes: 1440 })" style="flex:1;min-width:70px;border:1px solid var(--border-color);font-size:0.78rem;">+1 Day</button>
+            <button class="btn btn-sm btn-ghost" onclick="applyTimeCalibration({ adjust_minutes: -1440 })" style="flex:1;min-width:70px;border:1px solid var(--border-color);font-size:0.78rem;">-1 Day</button>
+          </div>
+
+          <div style="border-top:1px dashed var(--border-color);padding-top:12px;margin-top:4px;">
+            <label style="font-weight:700;font-size:0.88rem;color:var(--text-primary);display:block;margin-bottom:8px;">
+              Set Custom Exact Date & Time (Ticking Onward)
+            </label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" style="font-size:0.78rem;margin-bottom:4px;">Target Date</label>
+                <input type="date" id="calibCustomDate" class="form-control" value="${statusData.live_club_date}">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" style="font-size:0.78rem;margin-bottom:4px;">Target Time (24h or PKT)</label>
+                <input type="time" id="calibCustomTime" class="form-control" step="1">
+              </div>
+            </div>
+            <p style="font-size:0.72rem;color:var(--text-muted);margin-top:6px;line-height:1.3;">
+              💡 <em>Setting a custom date/time adjusts the club operational clock. The clock will immediately start ticking second-by-second onward from this point for all staff & counter bills.</em>
+            </p>
+          </div>
+        </div>
+      `}
+    </div>
+  `;
+
+  const footerHtml = isAdmin ? `
+    <button class="btn btn-ghost" onclick="closeModal()">Close</button>
+    <button class="btn btn-primary" onclick="submitCustomDateCalibration()">
+      <i class="fa-solid fa-check" style="margin-right:6px;"></i> Apply & Sync Onward
+    </button>
+  ` : `
+    <button class="btn btn-primary" onclick="closeModal()">OK</button>
+  `;
+
+  openModal('🕒 Club Date & Time Management', bodyHtml, footerHtml);
+};
+
+window.applyTimeCalibration = async function(payload) {
+  try {
+    const res = await http('POST', '/settings/time', payload);
+    if (res?.success) {
+      toast(res.message || 'Club time calibrated! 🕒✅', 'success');
+      await RoxyClock.fetchStatus();
+      window.openClubTimeCalibrationModal();
+      // If current page is tables or reports, re-render
+      const activeNav = document.querySelector('.nav-item.active')?.dataset.page;
+      if (activeNav === 'tables' && typeof window.renderTables === 'function') window.renderTables();
+      if (activeNav === 'reports' && typeof window.renderReports === 'function') window.renderReports();
+    } else {
+      toast(res?.message || 'Failed to update club time', 'error');
+    }
+  } catch(e) {
+    toast('Network error updating club time', 'error');
+  }
+};
+
+window.submitCustomDateCalibration = function() {
+  const dateVal = document.getElementById('calibCustomDate')?.value;
+  const timeVal = document.getElementById('calibCustomTime')?.value;
+
+  if (!dateVal) {
+    return toast('Please select a target date', 'warning');
+  }
+
+  const finalTime = timeVal || '12:00:00';
+  const customDateTimeStr = `${dateVal}T${finalTime.length === 5 ? finalTime + ':00' : finalTime}`;
+
+  window.applyTimeCalibration({ custom_datetime: customDateTimeStr });
+};
+
 // ── PWA Installation & Service Worker ─────────────────────────
 let deferredPwaPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -463,6 +719,4 @@ if ('serviceWorker' in navigator) {
     });
   });
 }
-
-
 

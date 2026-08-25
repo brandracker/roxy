@@ -11,6 +11,7 @@ const creditRoutes   = require('./routes/credit');
 const expenseRoutes  = require('./routes/expenses');
 const reportRoutes   = require('./routes/reports');
 const sessionRoutes  = require('./routes/sessions');
+const settingsRoutes = require('./routes/settings');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -38,6 +39,7 @@ app.use('/api/canteen',  canteenRoutes);
 app.use('/api/credit',   creditRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/reports',  reportRoutes);
+app.use('/api/settings', settingsRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

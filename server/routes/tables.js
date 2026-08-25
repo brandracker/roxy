@@ -2,6 +2,7 @@
 const express = require('express');
 const db = require('../db/client');
 const { authenticate, requireAdmin } = require('../middleware/auth');
+const timeUtils = require('../utils/time');
 
 const router = express.Router();
 
@@ -10,6 +11,7 @@ router.get('/', authenticate, async (req, res) => {
   try {
     const tablesRes = await db.query('SELECT * FROM snooker_tables WHERE id > 0 ORDER BY id ASC');
     const tables = tablesRes.results || [];
+    const clubToday = timeUtils.getClubDateString();
 
     // Fetch today's play counts for each table
     const statsRes = await db.query(`
@@ -29,9 +31,9 @@ router.get('/', authenticate, async (req, res) => {
         SUM(CASE WHEN century_minutes > 0 THEN century_minutes ELSE 0 END) as total_century_minutes,
         SUM(amount) as total_amount
       FROM table_entries
-      WHERE date(created_at) = date('now')
+      WHERE date(created_at) = ?
       GROUP BY table_id
-    `);
+    `, [clubToday]);
 
     const statsMap = {};
     (statsRes.results || []).forEach(s => {
@@ -323,8 +325,10 @@ router.post('/order', authenticate, async (req, res) => {
       payment_method,
       paid_amount: finalPaid,
       udhaar_amount: finalUdhaar,
-      created_at: new Date().toISOString()
+      created_at: timeUtils.getClubIsoString()
     };
+
+    const clubCreatedSqlite = timeUtils.getClubSqliteDateTime();
 
     // 5. Insert Master Table Entry
     const entryRes = await db.query(
@@ -334,8 +338,8 @@ router.post('/order', authenticate, async (req, res) => {
         century_start_time, century_end_time, century_minutes,
         amount, paid_amount, udhaar_amount,
         payment_method, payment_proof_image,
-        customer_name, credit_profile_id, payment_status, session_items_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        customer_name, credit_profile_id, payment_status, session_items_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         table_id || null,
         req.user.id,
@@ -356,7 +360,8 @@ router.post('/order', authenticate, async (req, res) => {
         finalCustomerName,
         credit_profile_id || null,
         payment_status,
-        JSON.stringify(sessionBreakdown)
+        JSON.stringify(sessionBreakdown),
+        clubCreatedSqlite
       ]
     );
 
@@ -461,7 +466,8 @@ router.get('/entries', authenticate, async (req, res) => {
       sql += ` AND date(e.created_at) = ?`;
       params.push(date);
     } else if (!date) {
-      sql += ` AND date(e.created_at) = date('now')`;
+      sql += ` AND date(e.created_at) = ?`;
+      params.push(timeUtils.getClubDateString());
     }
 
     if (shift && shift !== 'all') {
@@ -491,13 +497,30 @@ router.get('/entries', authenticate, async (req, res) => {
 // PUT /api/tables/entries/:id — Edit an existing table/counter bill entry (Staff limited to today only)
 router.put('/entries/:id', authenticate, async (req, res) => {
   try {
-    const { amount, customer_name, payment_method, payment_status, shift } = req.body;
+    const {
+      amount,
+      customer_name,
+      player2_name,
+      match_type,
+      payment_method,
+      paid_amount,
+      udhaar_amount,
+      payment_proof_image,
+      credit_profile_id,
+      payment_status,
+      shift,
+      single_frames_count,
+      double_frames_count,
+      century_minutes,
+      session_items_json
+    } = req.body;
+
     const entryRes = await db.query('SELECT * FROM table_entries WHERE id = ?', [req.params.id]);
     const entry = entryRes.results?.[0];
     if (!entry) return res.status(404).json({ success: false, message: 'Entry not found' });
 
     // Restrict staff from modifying past day records
-    const today = new Date().toISOString().split('T')[0];
+    const today = timeUtils.getClubDateString();
     const entryDate = entry.created_at ? entry.created_at.split(' ')[0] : '';
     if (req.user.role !== 'admin' && entryDate !== today) {
       return res.status(403).json({
@@ -508,24 +531,102 @@ router.put('/entries/:id', authenticate, async (req, res) => {
 
     const newAmount = amount !== undefined ? parseFloat(amount) : entry.amount;
     const newName = customer_name !== undefined ? customer_name : entry.customer_name;
+    const newP2 = player2_name !== undefined ? player2_name : entry.player2_name;
+    const newMatchType = match_type !== undefined ? match_type : entry.match_type;
     const newPm = payment_method || entry.payment_method;
-    const newStatus = payment_status || entry.payment_status;
     const newShift = shift || entry.shift;
+
+    let finalPaid = paid_amount !== undefined ? parseFloat(paid_amount) : (entry.paid_amount || 0);
+    let finalUdhaar = udhaar_amount !== undefined ? parseFloat(udhaar_amount) : (entry.udhaar_amount || 0);
+
+    if (newPm === 'cash' || newPm === 'online') {
+      finalPaid = newAmount;
+      finalUdhaar = 0;
+    } else if (newPm === 'udhaar') {
+      finalPaid = 0;
+      finalUdhaar = newAmount;
+    } else if (newPm === 'partial') {
+      if (paid_amount !== undefined && udhaar_amount !== undefined) {
+        finalPaid = parseFloat(paid_amount);
+        finalUdhaar = parseFloat(udhaar_amount);
+      }
+    }
+
+    const newStatus = finalUdhaar > 0 ? (finalPaid > 0 ? 'partial' : 'unpaid') : 'paid';
+    const newProof = payment_proof_image !== undefined ? payment_proof_image : entry.payment_proof_image;
+    const newProfileId = (newPm === 'udhaar' || newPm === 'partial') ? (credit_profile_id || entry.credit_profile_id) : null;
+    const newSingleFrames = single_frames_count !== undefined ? parseInt(single_frames_count) : entry.single_frames_count;
+    const newDoubleFrames = double_frames_count !== undefined ? parseInt(double_frames_count) : entry.double_frames_count;
+    const newCenturyMins = century_minutes !== undefined ? parseInt(century_minutes) : entry.century_minutes;
+    const newSessionJson = session_items_json !== undefined ? (typeof session_items_json === 'object' ? JSON.stringify(session_items_json) : session_items_json) : entry.session_items_json;
 
     await db.query(
       `UPDATE table_entries 
-       SET amount = ?, customer_name = ?, payment_method = ?, payment_status = ?, shift = ?
+       SET amount = ?, customer_name = ?, player2_name = ?, match_type = ?,
+           payment_method = ?, paid_amount = ?, udhaar_amount = ?,
+           payment_proof_image = ?, credit_profile_id = ?, payment_status = ?,
+           shift = ?, single_frames_count = ?, double_frames_count = ?,
+           century_minutes = ?, session_items_json = ?
        WHERE id = ?`,
-      [newAmount, newName, newPm, newStatus, newShift, req.params.id]
+      [
+        newAmount, newName, newP2, newMatchType,
+        newPm, finalPaid, finalUdhaar,
+        newProof, newProfileId, newStatus,
+        newShift, newSingleFrames, newDoubleFrames,
+        newCenturyMins, newSessionJson,
+        req.params.id
+      ]
     );
+
+    // ── Reconcile Udhaar / Credit Profile Ledger ─────────────
+    const oldProfileId = entry.credit_profile_id;
+    const oldUdhaar = entry.udhaar_amount || (entry.payment_method === 'udhaar' ? entry.amount : 0);
+
+    // 1. If previously had udhaar, subtract old udhaar from old profile
+    if (oldProfileId && oldUdhaar > 0) {
+      await db.query(
+        `UPDATE credit_profiles 
+         SET total_udhaar = MAX(0, total_udhaar - ?),
+             remaining_balance = MAX(0, remaining_balance - ?),
+             updated_at = datetime('now')
+         WHERE id = ?`,
+        [oldUdhaar, oldUdhaar, oldProfileId]
+      );
+      // Remove old transaction
+      await db.query(
+        `DELETE FROM credit_transactions WHERE reference_id = ? AND source = 'table_session'`,
+        [req.params.id]
+      );
+    }
+
+    // 2. If new entry has udhaar, add new udhaar to new profile
+    if (newProfileId && finalUdhaar > 0) {
+      await db.query(
+        `UPDATE credit_profiles 
+         SET total_udhaar = total_udhaar + ?,
+             remaining_balance = remaining_balance + ?,
+             updated_at = datetime('now')
+         WHERE id = ?`,
+        [finalUdhaar, finalUdhaar, newProfileId]
+      );
+      await db.query(
+        `INSERT INTO credit_transactions (credit_profile_id, staff_id, type, amount, source, reference_id, payment_method, notes)
+         VALUES (?, ?, 'udhaar', ?, 'table_session', ?, ?, ?)`,
+        [newProfileId, req.user.id, finalUdhaar, req.params.id, newPm, `Bill #${req.params.id} (${newName})`]
+      );
+    }
 
     // Record in audit log
     await db.query(
       `INSERT INTO audit_log (user_id, action, details) VALUES (?, 'BILL_EDIT', ?)`,
-      [req.user.id, `Edited Bill #${req.params.id} (${entry.customer_name}): Amount changed from Rs.${entry.amount} to Rs.${newAmount}`]
+      [req.user.id, `Edited Bill #${req.params.id} (${newName}): Amount Rs.${newAmount}, Method ${newPm}, Paid Rs.${finalPaid}, Udhaar Rs.${finalUdhaar}`]
     );
 
-    res.json({ success: true, message: 'Bill entry updated successfully', data: { id: req.params.id, amount: newAmount, customer_name: newName } });
+    res.json({
+      success: true,
+      message: 'Bill entry updated successfully',
+      data: { id: req.params.id, amount: newAmount, customer_name: newName, payment_method: newPm }
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -539,7 +640,7 @@ router.delete('/entries/:id', authenticate, async (req, res) => {
     if (!entry) return res.status(404).json({ success: false, message: 'Entry not found' });
 
     // Restrict staff from deleting past day records
-    const today = new Date().toISOString().split('T')[0];
+    const today = timeUtils.getClubDateString();
     const entryDate = entry.created_at ? entry.created_at.split(' ')[0] : '';
     if (req.user.role !== 'admin' && entryDate !== today) {
       return res.status(403).json({

@@ -2,13 +2,14 @@
 const express = require('express');
 const db = require('../db/client');
 const { authenticate } = require('../middleware/auth');
+const timeUtils = require('../utils/time');
 
 const router = express.Router();
 
 function getElapsedMinutes(startTimeIso) {
   if (!startTimeIso) return 0;
   const start = new Date(startTimeIso).getTime();
-  const now = new Date().getTime();
+  const now = timeUtils.getClubNow().getTime();
   return Math.max(0, Math.floor((now - start) / 60000));
 }
 
@@ -16,7 +17,7 @@ function getElapsedMinutes(startTimeIso) {
 function computeElapsedCenturyMinutes(startedAtIso) {
   if (!startedAtIso) return 0;
   const start = new Date(startedAtIso).getTime();
-  const now = new Date().getTime();
+  const now = timeUtils.getClubNow().getTime();
   return Math.max(1, Math.floor((now - start) / 60000));
 }
 
@@ -328,7 +329,7 @@ router.post('/start', authenticate, async (req, res) => {
     });
 
     const primaryTableId = selectedTableIds.length > 0 ? selectedTableIds[0] : 0;
-    const nowIso = new Date().toISOString();
+    const nowIso = timeUtils.getClubIsoString();
 
     const insertRes = await db.query(
       `INSERT INTO active_sessions (
@@ -480,7 +481,7 @@ router.post('/:id/stop-century', authenticate, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Century is not currently running on this table' });
     }
 
-    const nowIso = new Date().toISOString();
+    const nowIso = timeUtils.getClubIsoString();
     const elapsed = computeElapsedCenturyMinutes(p.century_started_at);
     
     // Save start & end time interval record
@@ -1123,7 +1124,7 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
       player1_name: session.player1_name || session.customer_name,
       player2_name: session.player2_name || null,
       session_start: session.start_time,
-      session_end: new Date().toISOString(),
+      session_end: timeUtils.getClubIsoString(),
       tables: finalTableBreakdowns,
       table_history: tableHistory,
       canteen_items: canteenItems,
@@ -1137,6 +1138,8 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
       udhaar_amount: finalUdhaar
     };
 
+    const clubCreatedSqlite = timeUtils.getClubSqliteDateTime();
+
     // 1. Insert permanent table entry
     const entryRes = await db.query(
       `INSERT INTO table_entries (
@@ -1144,8 +1147,8 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
         single_frames_count, double_frames_count, match_type, player2_name,
         century_minutes, amount, paid_amount, udhaar_amount,
         payment_method, payment_proof_image, customer_name,
-        credit_profile_id, payment_status, session_items_json
-      ) VALUES (?, ?, ?, 'session_bill', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        credit_profile_id, payment_status, session_items_json, created_at
+      ) VALUES (?, ?, ?, 'session_bill', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         session.table_id && session.table_id > 0 ? session.table_id : null,
         req.user.id,
@@ -1163,7 +1166,8 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
         session.customer_name,
         credit_profile_id || null,
         payment_status,
-        JSON.stringify(sessionBreakdown)
+        JSON.stringify(sessionBreakdown),
+        clubCreatedSqlite
       ]
     );
 
@@ -1175,8 +1179,8 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
         `INSERT INTO canteen_sales (
           item_id, staff_id, shift, quantity, unit_price,
           total_amount, payment_method, payment_proof_image,
-          customer_name, credit_profile_id, payment_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          customer_name, credit_profile_id, payment_status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           c.id,
           req.user.id,
@@ -1188,7 +1192,8 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
           payment_proof_image || null,
           session.customer_name,
           credit_profile_id || null,
-          payment_status
+          payment_status,
+          clubCreatedSqlite
         ]
       );
     }
@@ -1208,9 +1213,9 @@ router.post('/:id/checkout', authenticate, async (req, res) => {
       const notesText = `${sessionBreakdown.table_number} (${session.customer_name}): ${summaryList.join(' | ')} (Paid: Rs.${finalPaid}, Udhaar: Rs.${finalUdhaar})`;
 
       await db.query(
-        `INSERT INTO credit_transactions (credit_profile_id, staff_id, type, amount, source, reference_id, notes)
-         VALUES (?, ?, 'udhaar', ?, 'table_play', ?, ?)`,
-        [credit_profile_id, req.user.id, finalUdhaar, tableEntryId, notesText]
+        `INSERT INTO credit_transactions (credit_profile_id, staff_id, type, amount, source, reference_id, notes, created_at)
+         VALUES (?, ?, 'udhaar', ?, 'table_play', ?, ?, ?)`,
+        [credit_profile_id, req.user.id, finalUdhaar, tableEntryId, notesText, clubCreatedSqlite]
       );
 
       await db.query(

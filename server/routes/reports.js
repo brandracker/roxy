@@ -2,6 +2,7 @@
 const express = require('express');
 const db = require('../db/client');
 const { authenticate, requireAdmin } = require('../middleware/auth');
+const timeUtils = require('../utils/time');
 
 const router = express.Router();
 
@@ -145,11 +146,11 @@ function evaluateEntryBreakdown(entry) {
 // GET /api/reports/shift-summary — Available to both Staff and Admin
 router.get('/shift-summary', authenticate, async (req, res) => {
   try {
-    const today = req.query.date || new Date().toISOString().split('T')[0];
+    const today = req.query.date || timeUtils.getClubDateString();
     const shift = req.query.shift || req.user.current_shift || 'day';
 
-    // 1. Fetch tables and entries for the shift
-    const [tablesRes, entriesRes, canteenSalesRes, wasooliRes] = await Promise.all([
+    // 1. Fetch tables, entries, canteen sales, wasooli, and expenses for the shift
+    const [tablesRes, entriesRes, canteenSalesRes, wasooliRes, expensesRes] = await Promise.all([
       db.query('SELECT * FROM snooker_tables ORDER BY id ASC'),
       db.query('SELECT * FROM table_entries WHERE date(created_at) = ? AND shift = ? ORDER BY created_at ASC', [today, shift]),
       db.query(`
@@ -167,13 +168,17 @@ router.get('/shift-summary', authenticate, async (req, res) => {
         ORDER BY total_qty DESC`, [today, shift]),
       db.query(`
         SELECT * FROM credit_transactions
-        WHERE date(created_at) = ? AND type = 'wasooli' AND staff_id = ?`, [today, req.user.id])
+        WHERE date(created_at) = ? AND type = 'wasooli' AND staff_id = ?`, [today, req.user.id]),
+      db.query(`
+        SELECT * FROM expenses
+        WHERE date(created_at) = ? AND shift = ?`, [today, shift])
     ]);
 
     const allTables = tablesRes.results || [];
     const entries = entriesRes.results || [];
     const canteenSales = canteenSalesRes.results || [];
     const wasooliEntries = wasooliRes.results || [];
+    const shiftExpenses = expensesRes.results || [];
 
     const tableStatsMap = {};
     allTables.forEach(t => {
@@ -233,11 +238,18 @@ router.get('/shift-summary', authenticate, async (req, res) => {
       }
     });
 
-    let shiftWasooliRevenue = wasooliEntries.reduce((acc, w) => acc + (w.amount || 0), 0);
+    let wasooliTotal = 0;
     wasooliEntries.forEach(w => {
+      wasooliTotal += (w.amount || 0);
       if (w.payment_method === 'online') onlineTotal += (w.amount || 0);
       else cashTotal += (w.amount || 0);
     });
+
+    const shiftCashExpenses = shiftExpenses
+      .filter(e => e.payment_source === 'cash_drawer' || !e.payment_source)
+      .reduce((acc, e) => acc + (e.amount || 0), 0);
+
+    const netCashDrawer = Math.max(0, cashTotal - shiftCashExpenses);
 
     const tablesSummary = Object.values(tableStatsMap).map(t => {
       const obj = {
@@ -247,15 +259,17 @@ router.get('/shift-summary', authenticate, async (req, res) => {
         single_frames: t.single_frames,
         double_frames: t.double_frames,
         century_count: t.century_count,
-        century_minutes: t.century_minutes
+        century_minutes: t.century_minutes,
+        table_revenue_billed: t.table_revenue_billed,
+        table_revenue: t.table_revenue
       };
-      if (req.user.role === 'admin') {
-        obj.table_revenue = t.table_revenue;
-      }
       return obj;
     });
 
-    const totalRealizedRevenue = shiftTableRealized + shiftCanteenRealized + shiftWasooliRevenue;
+    const shiftTableRevenue = shiftTableRealized;
+    const shiftCanteenRevenue = shiftCanteenRealized;
+    const shiftWasooliRevenue = wasooliTotal;
+    const totalRealizedRevenue = shiftTableRevenue + shiftCanteenRevenue + shiftWasooliRevenue;
 
     res.json({
       success: true,
@@ -274,11 +288,15 @@ router.get('/shift-summary', authenticate, async (req, res) => {
           total_revenue: totalRealizedRevenue
         },
         collection: {
-          cash: cashTotal,
+          cash_gross: cashTotal,
+          cash_expenses: shiftCashExpenses,
+          cash_net_drawer: netCashDrawer,
+          cash: netCashDrawer,
           online: onlineTotal,
           udhaar_given: udhaarTotal,
-          total_collected: cashTotal + onlineTotal
+          total_collected: netCashDrawer + onlineTotal
         },
+        shift_expenses: shiftExpenses,
         canteen_sold: canteenSales
       }
     });
@@ -291,11 +309,11 @@ router.get('/shift-summary', authenticate, async (req, res) => {
 // GET /api/reports/admin-analytics — Detailed Daily & Financial Analytics Suite
 router.get('/admin-analytics', authenticate, async (req, res) => {
   try {
-    const today = req.query.date || new Date().toISOString().split('T')[0];
-    const month = req.query.month || today.slice(0, 7);
+    const today = req.query.date || timeUtils.getClubDateString();
+    const month = req.query.month || today.slice(0, 7) || timeUtils.getClubMonthString();
 
-    // 1. Fetch tables, entries, canteen sales, and wasooli for the selected date
-    const [tablesListRes, entriesForDayRes, canteenSalesRes, wasooliRes] = await Promise.all([
+    // 1. Fetch tables, entries, canteen sales, wasooli, and expenses for the selected date
+    const [tablesListRes, entriesForDayRes, canteenSalesRes, wasooliRes, dayExpensesRes] = await Promise.all([
       db.query('SELECT * FROM snooker_tables ORDER BY id ASC'),
       db.query(`
         SELECT e.*, t.table_number, t.tier, u.full_name as staff_name, cp.full_name as credit_customer_name
@@ -308,24 +326,32 @@ router.get('/admin-analytics', authenticate, async (req, res) => {
       db.query(`
         SELECT s.*, i.name as item_name, i.name_ur as item_name_ur, i.category as item_category, u.full_name as staff_name, cp.full_name as credit_customer_name
         FROM canteen_sales s
-        LEFT JOIN canteen_items i ON s.item_id = i.id
+        JOIN canteen_items i ON s.item_id = i.id
         LEFT JOIN users u ON s.staff_id = u.id
         LEFT JOIN credit_profiles cp ON s.credit_profile_id = cp.id
         WHERE date(s.created_at) = ?
         ORDER BY s.created_at DESC`, [today]),
       db.query(`
-        SELECT ct.*, cp.full_name as customer_name, cp.phone as customer_phone, cp.remaining_balance as customer_remaining_balance, u.full_name as staff_name, u.shift as staff_shift
+        SELECT ct.*, cp.full_name as customer_name, cp.phone as customer_phone, u.full_name as staff_name, u.shift as staff_shift
         FROM credit_transactions ct
         LEFT JOIN credit_profiles cp ON ct.credit_profile_id = cp.id
         LEFT JOIN users u ON ct.staff_id = u.id
         WHERE date(ct.created_at) = ? AND ct.type = 'wasooli'
-        ORDER BY ct.created_at DESC`, [today])
+        ORDER BY ct.created_at DESC`, [today]),
+      db.query(`
+        SELECT e.*, u.full_name as logged_by_name, ci.name as item_name
+        FROM expenses e
+        LEFT JOIN users u ON e.staff_id = u.id
+        LEFT JOIN canteen_items ci ON e.item_id = ci.id
+        WHERE date(e.created_at) = ?
+        ORDER BY e.created_at DESC`, [today])
     ]);
 
     const allTables = tablesListRes.results || [];
     const dayEntries = entriesForDayRes.results || [];
     const dayCanteenSales = canteenSalesRes.results || [];
     const dayWasooli = wasooliRes.results || [];
+    const dayExpenses = dayExpensesRes.results || [];
 
     const perTableMap = {};
     allTables.forEach(t => {
@@ -387,19 +413,6 @@ router.get('/admin-analytics', authenticate, async (req, res) => {
       });
     });
 
-    // Direct Canteen Sales (from canteen POS counter)
-    dayCanteenSales.forEach(s => {
-      // Check if this direct sale was already part of table_entries
-      // Note: direct sales in canteen_sales without a session_bill
-      const sAmt = s.total_amount || 0;
-      const sPaid = s.payment_method === 'cash' || s.payment_method === 'online' ? sAmt : (s.paid_amount || 0);
-      const sUdhaar = s.payment_method === 'udhaar' ? sAmt : (s.udhaar_amount || 0);
-
-      // If note !== 'session_bill_item', add to direct counters
-      // But in roxy, all canteen items in sessions are also recorded in canteen_sales
-      // To prevent double counting canteen totals, canteenPerfRes calculates all sold items.
-    });
-
     // Wasooli breakdown & shift attribution
     let wasooliTotal = 0;
     let wasooliCash = 0;
@@ -435,6 +448,13 @@ router.get('/admin-analytics', authenticate, async (req, res) => {
         totalUdhaarIssued += (e.udhaar_amount !== undefined ? e.udhaar_amount : (e.amount || 0));
       }
     });
+
+    // Day Cash Expenses deduction from drawer
+    const dayCashExpenses = dayExpenses
+      .filter(e => e.payment_source === 'cash_drawer' || !e.payment_source)
+      .reduce((acc, e) => acc + (e.amount || 0), 0);
+
+    const netDayDrawerCash = Math.max(0, totalCashCollected - dayCashExpenses);
 
     // Canteen Item Performance
     const canteenPerfRes = await db.query(`
@@ -516,6 +536,8 @@ router.get('/admin-analytics', authenticate, async (req, res) => {
           wasooli_revenue: wasooliTotal,
           gross_revenue: grossDayRevenue,
           cash_collected: totalCashCollected,
+          cash_expenses: dayCashExpenses,
+          net_cash_drawer: netDayDrawerCash,
           online_collected: totalOnlineCollected,
           udhaar_issued: totalUdhaarIssued,
           wasooli_collected: wasooliTotal
@@ -524,6 +546,7 @@ router.get('/admin-analytics', authenticate, async (req, res) => {
         detailed_table_entries: dayEntries,
         detailed_canteen_sales: dayCanteenSales,
         detailed_wasooli: dayWasooli,
+        detailed_expenses: dayExpenses,
         monthly_pnl: {
           month,
           table_revenue: monthTableRev,

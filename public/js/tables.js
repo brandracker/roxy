@@ -127,6 +127,9 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
       </div>
 
       <!-- 4. Action Buttons -->
+      <button class="btn btn-primary btn-sm" onclick="openAddShiftExpenseModal()" style="font-weight:700;">
+        <i class="fa-solid fa-receipt" style="margin-right:4px;"></i> Shift Expense
+      </button>
       <button class="btn btn-success btn-sm" onclick="openWasooliModal()" style="font-weight:700;">
         <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Receive Wasooli
       </button>
@@ -144,12 +147,16 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
 
     let wasooliUrl = `/credit/transactions?type=wasooli&limit=100&date=${dateVal}`;
 
-    const [tablesRes, sessionsRes, entriesRes, itemsRes, wasooliRes] = await Promise.all([
+    let expUrl = `/expenses?date=${dateVal}`;
+    if (selectedShift && selectedShift !== 'all') expUrl += `&shift=${selectedShift}`;
+
+    const [tablesRes, sessionsRes, entriesRes, itemsRes, wasooliRes, expRes] = await Promise.all([
       get('/tables'),
       get('/sessions/active'),
       get(entriesUrl),
       get('/canteen/items'),
-      get(wasooliUrl)
+      get(wasooliUrl),
+      get(expUrl)
     ]);
 
     currentTables = tablesRes?.data || [];
@@ -157,6 +164,7 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
     recentTableEntries = entriesRes?.data || [];
     currentCanteenItems = itemsRes?.data || [];
     const recentWasooliEntries = wasooliRes?.data || [];
+    const recentExpenses = expRes?.data || [];
 
     const tableToSessionMap = {};
     activeSessions.forEach(s => {
@@ -408,8 +416,9 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
         ${(() => {
           const combinedActivities = [
             ...recentTableEntries.map(e => ({ ...e, _kind: 'table_entry' })),
-            ...recentWasooliEntries.map(w => ({ ...w, _kind: 'wasooli' }))
-          ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            ...recentWasooliEntries.map(w => ({ ...w, _kind: 'wasooli' })),
+            ...recentExpenses.map(exp => ({ ...exp, _kind: 'expense' }))
+          ].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 
           let tablePlaysTotal = 0;
           let canteenItemsTotal = 0;
@@ -450,16 +459,26 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
           const totalUdhaarIssued = recentTableEntries.filter(e => e.payment_method === 'udhaar').reduce((acc, e) => acc + (e.udhaar_amount || e.amount || 0), 0)
             + recentTableEntries.filter(e => e.payment_method === 'partial').reduce((acc, e) => acc + (e.udhaar_amount || 0), 0);
 
+          const totalCashExpenses = recentExpenses
+            .filter(e => e.payment_source === 'cash_drawer' || !e.payment_source)
+            .reduce((acc, e) => acc + (e.amount || 0), 0);
+
+          const netCashInDrawer = Math.max(0, totalCashCollected - totalCashExpenses);
+
           return `
             <!-- Tables Entries Summary Bar -->
             ${combinedActivities.length > 0 ? `
-              <div style="padding:12px 16px;background:var(--bg-input);border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:16px;align-items:center;font-size:0.85rem;">
-                <span>Total Bills: <strong style="color:var(--text-primary);">${combinedActivities.length}</strong></span>
+              <div style="padding:12px 16px;background:var(--bg-input);border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:0.85rem;">
+                <span>Total Bills: <strong style="color:var(--text-primary);">${recentTableEntries.length}</strong></span>
                 <span><i class="fa-solid fa-gamepad" style="color:var(--primary);margin-right:3px;"></i> Table Plays: <strong style="color:var(--text-primary);">${formatCurrency(tablePlaysTotal)}</strong></span>
                 <span><i class="fa-solid fa-mug-hot" style="color:var(--primary);margin-right:3px;"></i> Canteen: <strong style="color:var(--text-primary);">${formatCurrency(canteenItemsTotal)}</strong></span>
-                <span><i class="fa-solid fa-receipt" style="color:var(--primary);margin-right:3px;"></i> Total Billed: <strong style="color:var(--primary);font-size:1.05rem;">${formatCurrency(combinedBillsTotal)}</strong></span>
-                <span><i class="fa-solid fa-hand-holding-dollar" style="color:var(--primary);margin-right:3px;"></i> Wasooli: <strong style="color:var(--primary);font-size:1.05rem;">+${formatCurrency(wasooliTotal)}</strong></span>
-                <span><i class="fa-solid fa-money-bill-wave" style="color:var(--primary);margin-right:3px;"></i> Cash: <strong style="color:var(--text-primary);">${formatCurrency(totalCashCollected)}</strong></span>
+                <span><i class="fa-solid fa-receipt" style="color:var(--primary);margin-right:3px;"></i> Total Billed: <strong style="color:var(--primary);font-size:1.02rem;">${formatCurrency(combinedBillsTotal)}</strong></span>
+                <span><i class="fa-solid fa-hand-holding-dollar" style="color:var(--primary);margin-right:3px;"></i> Wasooli: <strong style="color:var(--primary);font-size:1.02rem;">+${formatCurrency(wasooliTotal)}</strong></span>
+                <span><i class="fa-solid fa-money-bill-wave" style="color:var(--primary);margin-right:3px;"></i> Cash Recv: <strong style="color:var(--text-primary);">${formatCurrency(totalCashCollected)}</strong></span>
+                ${totalCashExpenses > 0 ? `
+                  <span><i class="fa-solid fa-receipt" style="color:var(--accent-red);margin-right:3px;"></i> Cash Expenses: <strong style="color:var(--accent-red);">-${formatCurrency(totalCashExpenses)}</strong></span>
+                ` : ''}
+                <span style="background:rgba(16,185,129,0.12);padding:2px 8px;border-radius:6px;border:1px solid rgba(16,185,129,0.35);"><i class="fa-solid fa-cash-register" style="color:var(--primary);margin-right:3px;"></i> Drawer Cash: <strong style="color:var(--primary);font-size:1.02rem;">${formatCurrency(netCashInDrawer)}</strong></span>
                 <span><i class="fa-solid fa-mobile-screen" style="color:var(--primary);margin-right:3px;"></i> Online: <strong style="color:var(--text-primary);">${formatCurrency(totalOnlineCollected)}</strong></span>
                 <span><i class="fa-solid fa-book-bookmark" style="color:var(--accent-red);margin-right:3px;"></i> Udhaar: <strong style="color:var(--accent-red);">${formatCurrency(totalUdhaarIssued)}</strong></span>
               </div>
@@ -484,6 +503,57 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                   ${combinedActivities.length === 0 ? `
                     <tr><td colspan="8"><div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-gamepad"></i></div><p>No activity recorded for this selection.</p></div></td></tr>
                   ` : combinedActivities.map(act => {
+                    if (act._kind === 'expense') {
+                      const isExpToday = act.created_at ? act.created_at.split(' ')[0] === new Date().toISOString().split('T')[0] : false;
+                      const canDeleteExp = user?.role === 'admin' || isExpToday;
+                      return `
+                        <tr style="background:#1a1414;">
+                          <td>${formatTimeBadge(act.created_at)}</td>
+                          <td>
+                            <span class="badge badge-danger" style="font-weight:700;font-size:0.75rem;padding:3px 8px;">
+                              <i class="fa-solid fa-receipt" style="margin-right:4px;"></i> Expense
+                            </span>
+                          </td>
+                          <td>
+                            <div style="font-weight:700;color:var(--accent-red);"><i class="fa-solid fa-cart-shopping" style="margin-right:4px;"></i> ${act.title}</div>
+                            <div style="font-size:0.72rem;color:var(--text-muted);text-transform:capitalize;">${(act.category || 'other').replace(/_/g, ' ')}</div>
+                          </td>
+                          <td>
+                            <div style="font-size:0.85rem;color:var(--text-primary);">
+                              ${act.notes || 'Counter petty cash deduction'}
+                              ${act.restock_qty > 0 ? ` · <span class="badge badge-info" style="font-size:0.68rem;padding:1px 6px;">+${act.restock_qty} Stock Added</span>` : ''}
+                            </div>
+                          </td>
+                          <td>
+                            <span class="badge ${act.payment_source === 'online' ? 'badge-info' : 'badge-warning'}" style="font-size:0.75rem;">
+                              ${act.payment_source === 'online' ? '<i class="fa-solid fa-mobile-screen" style="margin-right:4px;"></i> Online Fund' : '<i class="fa-solid fa-cash-register" style="margin-right:4px;"></i> 💵 Cash Drawer'}
+                            </span>
+                          </td>
+                          <td><strong style="color:var(--accent-red);font-size:1.05rem;">-${formatCurrency(act.amount)}</strong></td>
+                          <td>
+                            <div style="font-size:0.8rem;color:var(--text-primary)">${act.logged_by_name || 'Staff'}</div>
+                            <span class="badge ${act.shift === 'night' ? 'badge-purple' : 'badge-info'}" style="font-size:0.68rem;padding:1px 6px;">
+                              ${act.shift === 'night' ? 'Night' : 'Day'}
+                            </span>
+                          </td>
+                          <td style="text-align:center;">
+                            <div class="flex gap-2 justify-center" style="align-items:center;">
+                              ${act.receipt_image ? `
+                                <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:4px 8px;font-size:0.78rem;" onclick="openLightbox('${act.receipt_image}', 'Expense Receipt: ${act.title}')" title="View Receipt">
+                                  <i class="fa-solid fa-image" style="margin-right:3px;"></i> Proof
+                                </button>
+                              ` : ''}
+                              ${canDeleteExp ? `
+                                <button class="btn btn-outline btn-sm" style="color:var(--accent-red);padding:4px 8px;font-size:0.78rem;" onclick="deleteExpenseEntry(${act.id})" title="Delete Expense">
+                                  <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                              ` : ''}
+                            </div>
+                          </td>
+                        </tr>
+                      `;
+                    }
+
                     if (act._kind === 'wasooli') {
                       return `
                         <tr style="background:#111914;">
@@ -603,20 +673,20 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                         <td>
                           ${e.payment_method === 'cash' ? '<span class="badge badge-success"><i class="fa-solid fa-money-bill-wave"></i> Cash</span>' :
                             e.payment_method === 'online' ? `
-                              <span class="badge badge-purple" style="cursor:pointer;" onclick="${e.payment_proof_image ? `openLightbox('${e.payment_proof_image}')` : 'toast(\'No receipt uploaded\',\'info\')'}">
-                                <i class="fa-solid fa-mobile-screen"></i> Online ${e.payment_proof_image ? '[Proof]' : ''}
+                              <span class="badge badge-purple" style="cursor:pointer;" onclick="${e.payment_proof_image ? `openLightbox('${e.payment_proof_image}', 'Payment Proof · ${e.customer_name || 'Customer'} (Rs.${e.amount})')` : 'toast(\'No screenshot uploaded for this payment\',\'info\')'}" title="${e.payment_proof_image ? 'Click to view screenshot' : 'No screenshot'}">
+                                <i class="fa-solid fa-mobile-screen"></i> Online ${e.payment_proof_image ? '<i class="fa-solid fa-image" style="margin-left:3px;color:var(--primary);"></i>' : ''}
                               </span>` :
                             e.payment_method === 'partial' ? `
                               <span class="badge badge-warning">
                                 Paid: Rs.${e.paid_amount || 0} + Udhaar: Rs.${e.udhaar_amount || 0}
                               </span>
-                              ${e.credit_customer_name ? `<div style="font-size:0.72rem;color:var(--neon-red)">(${e.credit_customer_name})</div>` : ''}
+                              ${e.credit_customer_name ? `<div style="font-size:0.72rem;color:var(--accent-red)">(${e.credit_customer_name})</div>` : ''}
                             ` :
                             `<span class="badge badge-danger"><i class="fa-solid fa-book-bookmark"></i> Udhaar (${e.credit_customer_name || 'Customer'})</span>`
                           }
                         </td>
                         <td>
-                          <strong style="color:var(--neon-gold);font-size:1.02rem;">${formatCurrency(e.amount)}</strong>
+                          <strong style="color:var(--text-primary);font-size:1.02rem;">${formatCurrency(e.amount)}</strong>
                           <div style="margin-top:3px;display:flex;gap:4px;flex-wrap:wrap;">
                             <span class="badge ${rowTableTotal > 0 ? 'badge-info' : 'badge-ghost'}" style="font-size:0.68rem;padding:1px 5px;">Table: Rs.${rowTableTotal}</span>
                             ${rowCanteenTotal > 0 ? `<span class="badge badge-purple" style="font-size:0.68rem;padding:1px 5px;">Canteen: Rs.${rowCanteenTotal}</span>` : ''}
@@ -637,18 +707,23 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
 
                             return `
                               <div class="flex gap-2 justify-center" style="align-items:center;">
+                                ${e.payment_proof_image ? `
+                                  <button class="btn btn-ghost btn-sm" style="color:var(--primary);padding:4px 8px;font-size:0.78rem;" onclick="openLightbox('${e.payment_proof_image}', 'Payment Proof · ${e.customer_name || 'Customer'} (Rs.${e.amount})')" title="View Online Transfer Screenshot">
+                                    <i class="fa-solid fa-image"></i> Proof
+                                  </button>
+                                ` : ''}
                                 ${canEditOrDelete ? `
-                                   <button class="btn btn-ghost btn-sm" style="color:var(--neon-gold);padding:4px 8px;font-size:0.78rem;" onclick="openEditTableEntryModal(${e.id})" title="Edit Bill Entry">
+                                   <button class="btn btn-ghost btn-sm" style="color:var(--accent-gold);padding:4px 8px;font-size:0.78rem;" onclick="openEditTableEntryModal(${e.id})" title="Edit Bill Entry">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                   </button>
                                 ` : ''}
                                 ${parsed ? `
-                                  <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:4px 8px;font-size:0.78rem;" onclick="viewReceiptModal(${e.id})" title="View Invoice">
+                                  <button class="btn btn-ghost btn-sm" style="color:var(--primary);padding:4px 8px;font-size:0.78rem;" onclick="viewReceiptModal(${e.id})" title="View Invoice">
                                     <i class="fa-solid fa-receipt"></i>
                                   </button>
                                 ` : ''}
                                 ${canEditOrDelete ? `
-                                  <button class="btn btn-outline btn-sm" style="padding:4px 8px;font-size:0.78rem;color:var(--neon-red);" onclick="deleteTableEntry(${e.id})" title="Delete Entry">
+                                  <button class="btn btn-outline btn-sm" style="padding:4px 8px;font-size:0.78rem;color:var(--accent-red);" onclick="deleteTableEntry(${e.id})" title="Delete Entry">
                                     <i class="fa-solid fa-trash"></i>
                                   </button>
                                 ` : `
@@ -672,6 +747,57 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
               ${combinedActivities.length === 0 ? `
                 <div class="empty-state" style="padding:30px;"><div class="empty-icon"><i class="fa-solid fa-gamepad"></i></div><p>No activity recorded for this selection.</p></div>
               ` : combinedActivities.map(act => {
+                if (act._kind === 'expense') {
+                  const isExpToday = act.created_at ? act.created_at.split(' ')[0] === new Date().toISOString().split('T')[0] : false;
+                  const canDeleteExp = user?.role === 'admin' || isExpToday;
+                  return `
+                    <div class="mobile-activity-item" style="border-left:4px solid var(--accent-red);background:var(--bg-card);">
+                      <div class="mobile-act-top">
+                        <div style="display:flex;align-items:center;gap:6px;">
+                          ${formatTimeBadge(act.created_at)}
+                          <span class="badge badge-danger" style="font-size:0.72rem;padding:2px 6px;">
+                            <i class="fa-solid fa-receipt"></i> Expense
+                          </span>
+                        </div>
+                        <strong style="color:var(--accent-red);font-size:1.1rem;">-${formatCurrency(act.amount)}</strong>
+                      </div>
+                      <div class="mobile-act-middle">
+                        <div>
+                          <div style="font-weight:700;color:var(--accent-red);font-size:0.9rem;">
+                            <i class="fa-solid fa-cart-shopping" style="margin-right:4px;"></i>${act.title}
+                          </div>
+                          <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">
+                            ${(act.category || 'other').replace(/_/g, ' ')}${act.restock_qty > 0 ? ` · <span class="badge badge-info" style="font-size:0.68rem;padding:1px 4px;">+${act.restock_qty} Stock</span>` : ''}
+                          </div>
+                          ${act.notes ? `<div style="font-size:0.72rem;color:var(--text-secondary);margin-top:2px;">Note: ${act.notes}</div>` : ''}
+                        </div>
+                        <div>
+                          <span class="badge ${act.payment_source === 'online' ? 'badge-info' : 'badge-warning'}" style="font-size:0.72rem;">
+                            ${act.payment_source === 'online' ? 'Online' : '💵 Drawer'}
+                          </span>
+                        </div>
+                      </div>
+                      <div class="mobile-act-bottom">
+                        <div style="font-size:0.75rem;color:var(--text-muted);">
+                          Staff: <strong style="color:var(--text-primary);">${act.logged_by_name || '—'}</strong> (${act.shift || 'day'})
+                        </div>
+                        <div class="flex gap-2" style="align-items:center;">
+                          ${act.receipt_image ? `
+                            <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:2px 8px;font-size:0.75rem;" onclick="openLightbox('${act.receipt_image}', 'Expense Receipt: ${act.title}')">
+                              <i class="fa-solid fa-image"></i> Proof
+                            </button>
+                          ` : ''}
+                          ${canDeleteExp ? `
+                            <button class="btn btn-outline btn-sm" style="color:var(--accent-red);padding:2px 6px;font-size:0.75rem;" onclick="deleteExpenseEntry(${act.id})">
+                              <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                          ` : ''}
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }
+
                 if (act._kind === 'wasooli') {
                   return `
                     <div class="mobile-activity-item wasooli-item">
@@ -797,13 +923,18 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
                         By: <strong style="color:var(--text-primary);">${e.staff_name || '—'}</strong> (${e.shift || 'day'})
                       </div>
                       <div style="display:flex;gap:6px;align-items:center;">
+                        ${e.payment_proof_image ? `
+                          <button class="btn btn-ghost btn-sm" style="color:var(--primary);padding:3px 8px;font-size:0.75rem;" onclick="openLightbox('${e.payment_proof_image}', 'Payment Proof · ${e.customer_name || 'Customer'} (Rs.${e.amount})')" title="View Screenshot">
+                            <i class="fa-solid fa-image"></i> Proof
+                          </button>
+                        ` : ''}
                         ${canEditOrDelete ? `
-                          <button class="btn btn-ghost btn-sm" style="color:var(--neon-gold);padding:3px 8px;font-size:0.75rem;" onclick="openEditTableEntryModal(${e.id})" title="Edit Bill">
+                          <button class="btn btn-ghost btn-sm" style="color:var(--accent-gold);padding:3px 8px;font-size:0.75rem;" onclick="openEditTableEntryModal(${e.id})" title="Edit Bill">
                             <i class="fa-solid fa-pen-to-square"></i>
                           </button>
                         ` : ''}
                         ${parsed ? `
-                          <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:3px 8px;font-size:0.75rem;" onclick="viewReceiptModal(${e.id})" title="Invoice">
+                          <button class="btn btn-ghost btn-sm" style="color:var(--primary);padding:3px 8px;font-size:0.75rem;" onclick="viewReceiptModal(${e.id})" title="Invoice">
                             <i class="fa-solid fa-receipt"></i> Bill
                           </button>
                         ` : ''}
@@ -2499,64 +2630,705 @@ async function submitCheckoutSession(sessionId) {
   }
 }
 
-// ── EDIT PAST BILL ENTRY MODAL (Staff Empowerment) ──────────
+// ── EDIT PAST BILL ENTRY MODAL (Comprehensive Multi-Table, Frames, Century & Udhaar Editor) ──
 window.openEditTableEntryModal = openEditTableEntryModal;
 window.submitEditTableEntry = submitEditTableEntry;
+window.changeEditTableFrames = changeEditTableFrames;
+window.changeEditCenturyMinutes = changeEditCenturyMinutes;
+window.setEditTableCustomMins = setEditTableCustomMins;
+window.addTableToEditBill = addTableToEditBill;
+window.removeTableFromEditBill = removeTableFromEditBill;
+window.renderEditTablesList = renderEditTablesList;
+window.renderEditCanteenList = renderEditCanteenList;
+window.changeEditCanteenQty = changeEditCanteenQty;
+window.removeEditCanteenItem = removeEditCanteenItem;
+window.addCanteenItemToEditBill = addCanteenItemToEditBill;
+window.recalcEditModalTotals = recalcEditModalTotals;
+window.setEditPm = setEditPm;
+window.calcEditSplit = calcEditSplit;
+window.handleEditProofUpload = handleEditProofUpload;
+
+let currentEditingEntry = null;
+let currentEditingTables = [];
+let currentEditingCanteen = [];
+let editSelectedPm = 'cash';
+let editSelectedProofBase64 = null;
+let availableCreditProfiles = [];
+let availableCanteenItems = [];
 
 async function openEditTableEntryModal(entryId) {
   const entry = recentTableEntries.find(e => e.id === entryId);
   if (!entry) return toast('Entry not found', 'error');
 
-  openModal(`<i class="fa-solid fa-pen-to-square" style="color:var(--neon-gold);margin-right:6px;"></i> Edit Bill Entry #${entryId}`, `
-    <div class="form-group">
-      <label>Customer / Player Name</label>
-      <input type="text" id="editEntryCustName" value="${entry.customer_name || ''}" placeholder="Customer name">
-    </div>
-    <div class="form-group">
-      <label>Bill Amount (Rs.) *</label>
-      <input type="number" id="editEntryAmount" value="${entry.amount}" min="0" step="any" style="font-size:1.1rem;font-weight:900;color:var(--neon-gold);">
-    </div>
-    <div class="form-group">
-      <label>Payment Method</label>
-      <select id="editEntryPm">
-        <option value="cash" ${entry.payment_method === 'cash' ? 'selected' : ''}>Cash</option>
-        <option value="online" ${entry.payment_method === 'online' ? 'selected' : ''}>Online</option>
-        <option value="udhaar" ${entry.payment_method === 'udhaar' ? 'selected' : ''}>Udhaar</option>
-        <option value="partial" ${entry.payment_method === 'partial' ? 'selected' : ''}>Partial</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label>Shift</label>
-      <select id="editEntryShift">
-        <option value="day" ${entry.shift === 'day' ? 'selected' : ''}>Day Shift</option>
-        <option value="night" ${entry.shift === 'night' ? 'selected' : ''}>Night Shift</option>
-      </select>
+  currentEditingEntry = entry;
+  editSelectedPm = entry.payment_method || 'cash';
+  editSelectedProofBase64 = entry.payment_proof_image || null;
+
+  // 1. Fetch live customer profiles & canteen inventory
+  try {
+    const [profilesRes, itemsRes] = await Promise.all([
+      get('/credit/profiles'),
+      get('/canteen/items')
+    ]);
+    availableCreditProfiles = profilesRes?.data || [];
+    availableCanteenItems = itemsRes?.data || [];
+  } catch (err) {
+    console.error('Error fetching auxiliary data for edit modal:', err);
+  }
+
+  // 2. Parse session breakdown JSON
+  let parsed = null;
+  try { if (entry.session_items_json) parsed = JSON.parse(entry.session_items_json); } catch(e){}
+
+  // Normalize Tables & Frames Breakdown
+  currentEditingTables = [];
+  if (parsed && parsed.tables && parsed.tables.length > 0) {
+    currentEditingTables = parsed.tables.map(t => ({
+      table_id: t.table_id || entry.table_id || 1,
+      table_number: t.table_number || `Table ${t.table_id || 1}`,
+      single_frames: parseInt(t.single_frames) || 0,
+      single_rate: parseFloat(t.single_rate) || 100,
+      double_frames: parseInt(t.double_frames) || 0,
+      double_rate: parseFloat(t.double_rate) || 200,
+      century_minutes: parseInt(t.century_minutes) || 0,
+      century_rate: parseFloat(t.century_rate) || 10
+    }));
+  } else {
+    const tableId = entry.table_id || 1;
+    const matchedTable = (currentTables || []).find(ct => ct.id == tableId) || {
+      table_number: entry.table_number || 'Table 1',
+      single_frame_rate: 100,
+      double_frame_rate: 200,
+      century_rate_per_min: 10
+    };
+    currentEditingTables = [{
+      table_id: tableId,
+      table_number: matchedTable.table_number || 'Table 1',
+      single_frames: parseInt(entry.single_frames_count) || (entry.entry_type === 'single_frame' ? 1 : 0),
+      single_rate: matchedTable.single_frame_rate || 100,
+      double_frames: parseInt(entry.double_frames_count) || (entry.entry_type === 'double_frame' ? 1 : 0),
+      double_rate: matchedTable.double_frame_rate || 200,
+      century_minutes: parseInt(entry.century_minutes) || (entry.entry_type === 'century' ? (entry.century_minutes || 0) : 0),
+      century_rate: matchedTable.century_rate_per_min || 10
+    }];
+  }
+
+  // Normalize Canteen Items
+  currentEditingCanteen = [];
+  if (parsed && parsed.canteen_items && parsed.canteen_items.length > 0) {
+    currentEditingCanteen = parsed.canteen_items.map(ci => ({
+      id: ci.id || ci.item_id,
+      item_id: ci.id || ci.item_id,
+      name: ci.name,
+      quantity: parseInt(ci.quantity) || 1,
+      unit_price: parseFloat(ci.unit_price || ci.price || 0)
+    }));
+  }
+
+  const discountAmount = parsed?.discount_amount || 0;
+  const discountReason = parsed?.discount_reason || '';
+
+  openModal(`<i class="fa-solid fa-pen-to-square" style="color:var(--primary);margin-right:6px;"></i> Edit Complete Bill #${entryId}`, `
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      
+      <!-- Top Meta: Customer, Match Type, Shift -->
+      <div style="background:var(--bg-input);padding:14px;border-radius:var(--radius);border:1px solid var(--border);display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:12px;">
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Customer / Player 1 Name *</label>
+          <input type="text" id="editEntryCustName" value="${entry.customer_name || ''}" placeholder="Customer name" style="font-weight:700;">
+        </div>
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Player 2 (Opponent / Optional)</label>
+          <input type="text" id="editEntryPlayer2" value="${entry.player2_name || (parsed?.player2_name) || ''}" placeholder="Player 2 name">
+        </div>
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Shift</label>
+          <select id="editEntryShift">
+            <option value="day" ${entry.shift === 'day' ? 'selected' : ''}>Day Shift (Zahid)</option>
+            <option value="night" ${entry.shift === 'night' ? 'selected' : ''}>Night Shift (Hussnain)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Snooker Tables & Frames Breakdown Editor -->
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+        <div style="padding:10px 14px;background:var(--bg-secondary);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:0.88rem;color:var(--primary);"><i class="fa-solid fa-gamepad" style="margin-right:6px;"></i> Snooker Tables, Frames & Century Play</strong>
+          <span id="editTablesSubtotalDisplay" style="font-size:0.92rem;font-weight:900;color:var(--primary);">Rs. 0</span>
+        </div>
+        <div id="editTablesListContainer" style="padding:12px;display:flex;flex-direction:column;gap:12px;">
+          <!-- Dynamically rendered per-table controls -->
+        </div>
+        <div style="padding:8px 12px;background:var(--bg-input);border-top:1px solid var(--border);display:flex;gap:8px;align-items:center;">
+          <select id="editAddTableSelect" style="flex:1;font-size:0.85rem;">
+            <option value="">-- Add Another Table to this Bill --</option>
+            ${(currentTables || []).map(t => `<option value="${t.id}" data-name="${t.table_number}" data-single="${t.single_frame_rate}" data-double="${t.double_frame_rate}" data-century="${t.century_rate_per_min}">${t.table_number} (${t.tier} · Rs.${t.single_frame_rate}/frame)</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="addTableToEditBill()" style="color:var(--primary);font-weight:700;">
+            <i class="fa-solid fa-plus"></i> Add Table
+          </button>
+        </div>
+      </div>
+
+      <!-- Canteen Items Editor -->
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+        <div style="padding:10px 14px;background:var(--bg-secondary);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:0.88rem;color:var(--primary);"><i class="fa-solid fa-mug-hot" style="margin-right:6px;"></i> Canteen Items on Bill</strong>
+          <span id="editCanteenSubtotalDisplay" style="font-size:0.92rem;font-weight:900;color:var(--primary);">Rs. 0</span>
+        </div>
+        <div style="padding:12px;">
+          <div id="editCanteenListContainer" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+            <!-- Dynamically rendered canteen items -->
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="editAddCanteenItemSelect" style="flex:1;font-size:0.85rem;">
+              <option value="">-- Add Canteen Item to this Bill --</option>
+              ${availableCanteenItems.map(ci => `<option value="${ci.id}" data-name="${ci.name}" data-price="${ci.sell_price}">${ci.name} (Rs.${ci.sell_price})</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="addCanteenItemToEditBill()" style="color:var(--primary);font-weight:700;">
+              <i class="fa-solid fa-plus"></i> Add Item
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Discount & Grand Total Recalculation -->
+      <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius);padding:14px;">
+        <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:12px;margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Discount Amount (Rs.)</label>
+            <input type="number" id="editDiscountAmount" value="${discountAmount}" min="0" oninput="recalcEditModalTotals()" placeholder="0" style="font-weight:800;">
+          </div>
+          <div>
+            <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Discount Reason (Optional)</label>
+            <input type="text" id="editDiscountReason" value="${discountReason}" placeholder="e.g. Courtesy concession">
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px dashed var(--border);">
+          <span style="font-size:0.92rem;font-weight:800;color:var(--text-secondary);">Recalculated Bill Grand Total:</span>
+          <strong id="editGrandTotalDisplay" style="font-size:1.5rem;font-weight:900;color:var(--primary);">Rs. ${entry.amount}</strong>
+        </div>
+      </div>
+
+      <!-- Payment Method & Udhaar Customer Selection -->
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;">
+        <label style="font-size:0.85rem;font-weight:800;color:var(--text-primary);display:block;margin-bottom:10px;">
+          <i class="fa-solid fa-wallet" style="color:var(--primary);margin-right:6px;"></i> Payment Method & Udhaar Customer Selection
+        </label>
+        
+        <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;margin-bottom:12px;">
+          <button type="button" class="btn ${editSelectedPm === 'cash' ? 'btn-primary' : 'btn-outline'}" id="editPmCash" onclick="setEditPm('cash')">
+            <i class="fa-solid fa-money-bill-wave"></i> Cash
+          </button>
+          <button type="button" class="btn ${editSelectedPm === 'online' ? 'btn-primary' : 'btn-outline'}" id="editPmOnline" onclick="setEditPm('online')">
+            <i class="fa-solid fa-mobile-screen"></i> Online
+          </button>
+          <button type="button" class="btn ${editSelectedPm === 'udhaar' ? 'btn-danger' : 'btn-outline'}" id="editPmUdhaar" onclick="setEditPm('udhaar')">
+            <i class="fa-solid fa-book-bookmark"></i> Udhaar
+          </button>
+          <button type="button" class="btn ${editSelectedPm === 'partial' ? 'btn-warning' : 'btn-outline'}" id="editPmPartial" onclick="setEditPm('partial')">
+            <i class="fa-solid fa-scale-balanced"></i> Partial
+          </button>
+        </div>
+
+        <!-- Online Screenshot Box -->
+        <div id="editOnlineBox" class="${editSelectedPm === 'online' ? '' : 'hidden'}" style="margin-top:10px;padding:12px;background:var(--bg-input);border-radius:var(--radius);border:1px solid var(--border);">
+          <label style="font-size:0.78rem;font-weight:700;display:block;margin-bottom:6px;">
+            <i class="fa-solid fa-image" style="color:var(--primary);"></i> Online Payment Screenshot / Receipt Proof
+          </label>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <input type="file" id="editProofFileInput" accept="image/*" onchange="handleEditProofUpload(event)" style="font-size:0.82rem;">
+            ${editSelectedProofBase64 ? `
+              <button type="button" class="btn btn-ghost btn-sm" onclick="openLightbox('${editSelectedProofBase64}', 'Current Attached Receipt')">
+                <i class="fa-solid fa-eye"></i> View Current Proof
+              </button>
+            ` : ''}
+          </div>
+          <div id="editProofPreviewContainer" style="margin-top:8px;${editSelectedProofBase64 ? '' : 'display:none;'}">
+            <img id="editProofPreviewImg" src="${editSelectedProofBase64 || ''}" style="max-height:100px;border-radius:6px;border:1px solid var(--border);">
+          </div>
+        </div>
+
+        <!-- Udhaar / Partial Customer Selector Box -->
+        <div id="editUdhaarBox" class="${(editSelectedPm === 'udhaar' || editSelectedPm === 'partial') ? '' : 'hidden'}" style="margin-top:10px;padding:12px;background:var(--bg-input);border-radius:var(--radius);border:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <label style="font-size:0.82rem;font-weight:800;color:var(--accent-red);">
+              <i class="fa-solid fa-user-tag" style="margin-right:4px;"></i> Select Udhaar Customer Profile *
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm" style="font-size:0.75rem;color:var(--primary);" onclick="promptQuickAddCustomerForEdit()">
+              <i class="fa-solid fa-user-plus"></i> + Quick Add New Customer
+            </button>
+          </div>
+          
+          <select id="editCreditProfileId" style="width:100%;font-weight:700;font-size:0.9rem;">
+            <option value="">-- Choose Existing Udhaar Customer --</option>
+            ${availableCreditProfiles.map(cp => `
+              <option value="${cp.id}" ${entry.credit_profile_id == cp.id ? 'selected' : ''}>
+                ${cp.full_name} (${cp.phone || 'No phone'}) · Current Udhaar: Rs.${cp.remaining_balance || 0}
+              </option>
+            `).join('')}
+          </select>
+
+          <!-- Partial Split Box -->
+          <div id="editPartialSplitBox" class="${editSelectedPm === 'partial' ? '' : 'hidden'}" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
+            <div>
+              <label style="font-size:0.75rem;font-weight:700;color:var(--primary);">Paid Now (Cash / Online) Rs.</label>
+              <input type="number" id="editSplitPaid" value="${entry.paid_amount || 0}" min="0" oninput="calcEditSplit()" style="font-weight:800;">
+            </div>
+            <div>
+              <label style="font-size:0.75rem;font-weight:700;color:var(--accent-red);">Remaining Udhaar Rs.</label>
+              <input type="number" id="editSplitUdhaar" value="${entry.udhaar_amount || 0}" min="0" readonly style="font-weight:800;color:var(--accent-red);">
+            </div>
+          </div>
+        </div>
+
+      </div>
+
     </div>
   `, `
     <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
     <button class="btn btn-primary" onclick="submitEditTableEntry(${entryId})">
-      <i class="fa-solid fa-check" style="margin-right:4px;"></i> Save Changes
+      <i class="fa-solid fa-check" style="margin-right:4px;"></i> Save All Bill Changes
     </button>
   `);
+
+  renderEditTablesList();
+  renderEditCanteenList();
+  recalcEditModalTotals();
+}
+
+function renderEditTablesList() {
+  const container = document.getElementById('editTablesListContainer');
+  if (!container) return;
+
+  if (currentEditingTables.length === 0) {
+    container.innerHTML = `<div class="text-muted text-sm" style="text-align:center;padding:10px;">No snooker table plays on this bill.</div>`;
+    return;
+  }
+
+  container.innerHTML = currentEditingTables.map((t, idx) => {
+    const singleTot = (t.single_frames || 0) * (t.single_rate || 100);
+    const doubleTot = (t.double_frames || 0) * (t.double_rate || 200);
+    const centTot = (t.century_minutes || 0) * (t.century_rate || 10);
+    const tSub = singleTot + doubleTot + centTot;
+
+    return `
+      <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:0.88rem;color:var(--text-primary);">
+            <i class="fa-solid fa-table-tennis-paddle-ball" style="color:var(--primary);margin-right:4px;"></i> ${t.table_number}
+          </strong>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:0.92rem;color:var(--primary);">Subtotal: Rs. ${tSub}</strong>
+            ${currentEditingTables.length > 1 ? `
+              <button type="button" class="btn btn-ghost btn-sm" style="color:var(--accent-red);padding:2px 6px;font-size:0.75rem;" onclick="removeTableFromEditBill(${idx})" title="Remove Table">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px;align-items:center;">
+          
+          <!-- Single Frames -->
+          <div style="background:var(--bg-card);padding:8px 10px;border-radius:6px;border:1px solid var(--border);">
+            <div style="font-size:0.72rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Single (@ Rs.${t.single_rate})</div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-weight:900;" onclick="changeEditTableFrames(${idx}, 'single', -1)">-</button>
+              <span style="font-size:0.95rem;font-weight:900;color:var(--text-primary);min-width:24px;text-align:center;">${t.single_frames || 0}</span>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-weight:900;" onclick="changeEditTableFrames(${idx}, 'single', 1)">+</button>
+            </div>
+            <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">= Rs.${singleTot}</div>
+          </div>
+
+          <!-- Double Frames -->
+          <div style="background:var(--bg-card);padding:8px 10px;border-radius:6px;border:1px solid var(--border);">
+            <div style="font-size:0.72rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Double (@ Rs.${t.double_rate})</div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-weight:900;" onclick="changeEditTableFrames(${idx}, 'double', -1)">-</button>
+              <span style="font-size:0.95rem;font-weight:900;color:var(--text-primary);min-width:24px;text-align:center;">${t.double_frames || 0}</span>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-weight:900;" onclick="changeEditTableFrames(${idx}, 'double', 1)">+</button>
+            </div>
+            <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">= Rs.${doubleTot}</div>
+          </div>
+
+          <!-- Century Minutes -->
+          <div style="background:var(--bg-card);padding:8px 10px;border-radius:6px;border:1px solid var(--border);">
+            <div style="font-size:0.72rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Century Time (@ Rs.${t.century_rate}/m)</div>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.72rem;" onclick="changeEditCenturyMinutes(${idx}, -5)">-5m</button>
+              <input type="number" value="${t.century_minutes || 0}" min="0" style="width:54px;padding:2px 4px;font-size:0.85rem;font-weight:800;text-align:center;" oninput="setEditTableCustomMins(${idx}, this.value)">
+              <button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.72rem;" onclick="changeEditCenturyMinutes(${idx}, 5)">+5m</button>
+            </div>
+            <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">= Rs.${centTot}</div>
+          </div>
+
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function changeEditTableFrames(tableIdx, type, delta) {
+  if (!currentEditingTables[tableIdx]) return;
+  if (type === 'single') {
+    currentEditingTables[tableIdx].single_frames = Math.max(0, (currentEditingTables[tableIdx].single_frames || 0) + delta);
+  } else if (type === 'double') {
+    currentEditingTables[tableIdx].double_frames = Math.max(0, (currentEditingTables[tableIdx].double_frames || 0) + delta);
+  }
+  renderEditTablesList();
+  recalcEditModalTotals();
+}
+
+function changeEditCenturyMinutes(tableIdx, delta) {
+  if (!currentEditingTables[tableIdx]) return;
+  currentEditingTables[tableIdx].century_minutes = Math.max(0, (currentEditingTables[tableIdx].century_minutes || 0) + delta);
+  renderEditTablesList();
+  recalcEditModalTotals();
+}
+
+function setEditTableCustomMins(tableIdx, val) {
+  if (!currentEditingTables[tableIdx]) return;
+  currentEditingTables[tableIdx].century_minutes = Math.max(0, parseInt(val) || 0);
+  recalcEditModalTotals();
+}
+
+function addTableToEditBill() {
+  const sel = document.getElementById('editAddTableSelect');
+  if (!sel || !sel.value) return toast('Please select a table to add', 'warning');
+
+  const opt = sel.options[sel.selectedIndex];
+  const tableId = parseInt(sel.value);
+  const tableName = opt.getAttribute('data-name') || `Table ${tableId}`;
+  const sRate = parseFloat(opt.getAttribute('data-single')) || 100;
+  const dRate = parseFloat(opt.getAttribute('data-double')) || 200;
+  const cRate = parseFloat(opt.getAttribute('data-century')) || 10;
+
+  // Check if table already exists
+  const exists = currentEditingTables.find(t => t.table_id === tableId);
+  if (exists) return toast(`${tableName} is already on this bill`, 'info');
+
+  currentEditingTables.push({
+    table_id: tableId,
+    table_number: tableName,
+    single_frames: 1,
+    single_rate: sRate,
+    double_frames: 0,
+    double_rate: dRate,
+    century_minutes: 0,
+    century_rate: cRate
+  });
+
+  sel.value = '';
+  renderEditTablesList();
+  recalcEditModalTotals();
+}
+
+function removeTableFromEditBill(tableIdx) {
+  if (currentEditingTables.length <= 1) return toast('A bill must have at least one table play or canteen item', 'info');
+  currentEditingTables.splice(tableIdx, 1);
+  renderEditTablesList();
+  recalcEditModalTotals();
+}
+
+function renderEditCanteenList() {
+  const container = document.getElementById('editCanteenListContainer');
+  if (!container) return;
+
+  if (currentEditingCanteen.length === 0) {
+    container.innerHTML = `<div class="text-muted text-sm" style="text-align:center;padding:6px;">No canteen items on this bill.</div>`;
+    return;
+  }
+
+  container.innerHTML = currentEditingCanteen.map((ci, idx) => {
+    const itemTot = (ci.quantity || 1) * (ci.unit_price || 0);
+    return `
+      <div style="background:var(--bg-input);padding:6px 10px;border-radius:6px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <strong style="font-size:0.85rem;color:var(--text-primary);">${ci.name}</strong>
+          <span style="font-size:0.75rem;color:var(--text-muted);">(@ Rs.${ci.unit_price})</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button type="button" class="btn btn-outline btn-sm" style="padding:1px 6px;font-weight:900;" onclick="changeEditCanteenQty(${idx}, -1)">-</button>
+            <span style="font-size:0.85rem;font-weight:800;min-width:20px;text-align:center;">${ci.quantity}</span>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:1px 6px;font-weight:900;" onclick="changeEditCanteenQty(${idx}, 1)">+</button>
+          </div>
+          <strong style="font-size:0.85rem;color:var(--primary);min-width:60px;text-align:right;">Rs. ${itemTot}</strong>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--accent-red);padding:2px 6px;" onclick="removeEditCanteenItem(${idx})">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function changeEditCanteenQty(idx, delta) {
+  if (!currentEditingCanteen[idx]) return;
+  const newQty = (currentEditingCanteen[idx].quantity || 1) + delta;
+  if (newQty <= 0) {
+    currentEditingCanteen.splice(idx, 1);
+  } else {
+    currentEditingCanteen[idx].quantity = newQty;
+  }
+  renderEditCanteenList();
+  recalcEditModalTotals();
+}
+
+function removeEditCanteenItem(idx) {
+  currentEditingCanteen.splice(idx, 1);
+  renderEditCanteenList();
+  recalcEditModalTotals();
+}
+
+function addCanteenItemToEditBill() {
+  const sel = document.getElementById('editAddCanteenItemSelect');
+  if (!sel || !sel.value) return toast('Please select an item to add', 'warning');
+
+  const opt = sel.options[sel.selectedIndex];
+  const itemId = parseInt(sel.value);
+  const itemName = opt.getAttribute('data-name');
+  const price = parseFloat(opt.getAttribute('data-price')) || 0;
+
+  const existing = currentEditingCanteen.find(ci => ci.id === itemId || ci.item_id === itemId);
+  if (existing) {
+    existing.quantity = (existing.quantity || 1) + 1;
+  } else {
+    currentEditingCanteen.push({
+      id: itemId,
+      item_id: itemId,
+      name: itemName,
+      quantity: 1,
+      unit_price: price
+    });
+  }
+
+  sel.value = '';
+  renderEditCanteenList();
+  recalcEditModalTotals();
+}
+
+function recalcEditModalTotals() {
+  let tablesTotal = 0;
+  currentEditingTables.forEach(t => {
+    const sTot = (t.single_frames || 0) * (t.single_rate || 100);
+    const dTot = (t.double_frames || 0) * (t.double_rate || 200);
+    const cTot = (t.century_minutes || 0) * (t.century_rate || 10);
+    tablesTotal += (sTot + dTot + cTot);
+  });
+
+  let canteenTotal = 0;
+  currentEditingCanteen.forEach(ci => {
+    canteenTotal += (ci.quantity || 1) * (ci.unit_price || 0);
+  });
+
+  const discount = parseFloat(document.getElementById('editDiscountAmount')?.value || 0);
+  const grandTotal = Math.max(0, (tablesTotal + canteenTotal) - discount);
+
+  const tDisplay = document.getElementById('editTablesSubtotalDisplay');
+  const cDisplay = document.getElementById('editCanteenSubtotalDisplay');
+  const gtDisplay = document.getElementById('editGrandTotalDisplay');
+
+  if (tDisplay) tDisplay.textContent = `Rs. ${tablesTotal.toLocaleString()}`;
+  if (cDisplay) cDisplay.textContent = `Rs. ${canteenTotal.toLocaleString()}`;
+  if (gtDisplay) gtDisplay.textContent = `Rs. ${grandTotal.toLocaleString()}`;
+
+  calcEditSplit();
+}
+
+function setEditPm(mode) {
+  editSelectedPm = mode;
+  document.getElementById('editPmCash')?.classList.toggle('btn-primary', mode === 'cash');
+  document.getElementById('editPmCash')?.classList.toggle('btn-outline', mode !== 'cash');
+
+  document.getElementById('editPmOnline')?.classList.toggle('btn-primary', mode === 'online');
+  document.getElementById('editPmOnline')?.classList.toggle('btn-outline', mode !== 'online');
+
+  document.getElementById('editPmUdhaar')?.classList.toggle('btn-danger', mode === 'udhaar');
+  document.getElementById('editPmUdhaar')?.classList.toggle('btn-outline', mode !== 'udhaar');
+
+  document.getElementById('editPmPartial')?.classList.toggle('btn-warning', mode === 'partial');
+  document.getElementById('editPmPartial')?.classList.toggle('btn-outline', mode !== 'partial');
+
+  document.getElementById('editOnlineBox')?.classList.toggle('hidden', mode !== 'online');
+  document.getElementById('editUdhaarBox')?.classList.toggle('hidden', mode !== 'udhaar' && mode !== 'partial');
+  document.getElementById('editPartialSplitBox')?.classList.toggle('hidden', mode !== 'partial');
+
+  calcEditSplit();
+}
+
+function calcEditSplit() {
+  const gtDisplay = document.getElementById('editGrandTotalDisplay');
+  let grandTotal = 0;
+  if (gtDisplay) {
+    grandTotal = parseFloat(gtDisplay.textContent.replace(/[^\d.]/g, '') || 0);
+  }
+  const paidInput = document.getElementById('editSplitPaid');
+  const udhaarInput = document.getElementById('editSplitUdhaar');
+
+  if (editSelectedPm === 'partial') {
+    const paid = parseFloat(paidInput?.value || 0);
+    const rem = Math.max(0, grandTotal - paid);
+    if (udhaarInput) udhaarInput.value = rem;
+  } else if (editSelectedPm === 'udhaar') {
+    if (paidInput) paidInput.value = 0;
+    if (udhaarInput) udhaarInput.value = grandTotal;
+  } else {
+    if (paidInput) paidInput.value = grandTotal;
+    if (udhaarInput) udhaarInput.value = 0;
+  }
+}
+
+async function handleEditProofUpload(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    editSelectedProofBase64 = await fileToBase64(file);
+    const prevImg = document.getElementById('editProofPreviewImg');
+    const prevCont = document.getElementById('editProofPreviewContainer');
+    if (prevImg) prevImg.src = editSelectedProofBase64;
+    if (prevCont) prevCont.style.display = 'block';
+    toast('Receipt screenshot attached', 'success');
+  } catch (err) {
+    toast('Error reading screenshot file', 'error');
+  }
+}
+
+async function promptQuickAddCustomerForEdit() {
+  const name = prompt('Enter New Customer Full Name:');
+  if (!name || !name.trim()) return;
+  const phone = prompt('Enter Customer Phone Number (Optional):') || '';
+
+  const res = await post('/credit/profiles', { full_name: name.trim(), phone: phone.trim() });
+  if (res?.success && res.data) {
+    toast(`Customer "${name.trim()}" created!`, 'success');
+    availableCreditProfiles.unshift(res.data);
+    const sel = document.getElementById('editCreditProfileId');
+    if (sel) {
+      const opt = document.createElement('option');
+      opt.value = res.data.id;
+      opt.textContent = `${res.data.full_name} (${res.data.phone || 'No phone'}) · Current Udhaar: Rs.0`;
+      opt.selected = true;
+      sel.appendChild(opt);
+    }
+  } else {
+    toast(res?.message || 'Error adding customer', 'error');
+  }
 }
 
 async function submitEditTableEntry(entryId) {
-  const customer_name = document.getElementById('editEntryCustName')?.value;
-  const amount = parseFloat(document.getElementById('editEntryAmount')?.value);
-  const payment_method = document.getElementById('editEntryPm')?.value;
-  const shift = document.getElementById('editEntryShift')?.value;
+  const customer_name = document.getElementById('editEntryCustName')?.value?.trim();
+  if (!customer_name) return toast('Please enter a customer or player name', 'warning');
 
-  if (isNaN(amount) || amount < 0) return toast('Please enter a valid bill amount', 'warning');
+  const player2_name = document.getElementById('editEntryPlayer2')?.value?.trim() || null;
+  const shift = document.getElementById('editEntryShift')?.value || 'day';
+  const discount_amount = parseFloat(document.getElementById('editDiscountAmount')?.value || 0);
+  const discount_reason = document.getElementById('editDiscountReason')?.value?.trim() || '';
+  const credit_profile_id = document.getElementById('editCreditProfileId')?.value;
+
+  if ((editSelectedPm === 'udhaar' || editSelectedPm === 'partial') && !credit_profile_id) {
+    return toast('Please select an Udhaar customer profile from the dropdown', 'warning');
+  }
+
+  // Aggregate plays across tables
+  let totalSingleFrames = 0;
+  let totalDoubleFrames = 0;
+  let totalCenturyMins = 0;
+  let tablesTotal = 0;
+
+  const finalTables = currentEditingTables.map(t => {
+    const sTot = (t.single_frames || 0) * (t.single_rate || 100);
+    const dTot = (t.double_frames || 0) * (t.double_rate || 200);
+    const cTot = (t.century_minutes || 0) * (t.century_rate || 10);
+    const sub = sTot + dTot + cTot;
+
+    totalSingleFrames += (t.single_frames || 0);
+    totalDoubleFrames += (t.double_frames || 0);
+    totalCenturyMins += (t.century_minutes || 0);
+    tablesTotal += sub;
+
+    return {
+      table_id: t.table_id,
+      table_number: t.table_number,
+      single_frames: t.single_frames || 0,
+      single_rate: t.single_rate || 100,
+      single_total: sTot,
+      double_frames: t.double_frames || 0,
+      double_rate: t.double_rate || 200,
+      double_total: dTot,
+      century_minutes: t.century_minutes || 0,
+      century_rate: t.century_rate || 10,
+      century_total: cTot,
+      subtotal: sub
+    };
+  });
+
+  let canteenTotal = 0;
+  const finalCanteen = currentEditingCanteen.map(ci => {
+    const cTot = (ci.quantity || 1) * (ci.unit_price || 0);
+    canteenTotal += cTot;
+    return {
+      id: ci.id || ci.item_id,
+      item_id: ci.id || ci.item_id,
+      name: ci.name,
+      quantity: ci.quantity || 1,
+      unit_price: ci.unit_price || 0,
+      total: cTot
+    };
+  });
+
+  const calculatedTotal = tablesTotal + canteenTotal;
+  const grandTotal = Math.max(0, calculatedTotal - discount_amount);
+
+  let paid_amount = grandTotal;
+  let udhaar_amount = 0;
+
+  if (editSelectedPm === 'udhaar') {
+    paid_amount = 0;
+    udhaar_amount = grandTotal;
+  } else if (editSelectedPm === 'partial') {
+    paid_amount = parseFloat(document.getElementById('editSplitPaid')?.value || 0);
+    udhaar_amount = Math.max(0, grandTotal - paid_amount);
+  }
+
+  // Construct structured session_items_json
+  const sessionBreakdown = {
+    table_number: finalTables.map(t => t.table_number).join(', '),
+    table_ids: finalTables.map(t => t.table_id),
+    player1_name: customer_name,
+    player2_name: player2_name,
+    tables: finalTables,
+    canteen_items: finalCanteen,
+    canteen_total: canteenTotal,
+    calculated_total: calculatedTotal,
+    discount_amount: discount_amount,
+    discount_reason: discount_reason,
+    grand_total: grandTotal,
+    payment_method: editSelectedPm,
+    paid_amount: paid_amount,
+    udhaar_amount: udhaar_amount
+  };
 
   const res = await put(`/tables/entries/${entryId}`, {
     customer_name,
-    amount,
-    payment_method,
-    shift
+    player2_name,
+    amount: grandTotal,
+    paid_amount,
+    udhaar_amount,
+    payment_method: editSelectedPm,
+    payment_proof_image: editSelectedProofBase64,
+    credit_profile_id: credit_profile_id || null,
+    shift,
+    single_frames_count: totalSingleFrames,
+    double_frames_count: totalDoubleFrames,
+    century_minutes: totalCenturyMins,
+    session_items_json: JSON.stringify(sessionBreakdown)
   });
 
   if (res?.success) {
-    toast('Bill updated successfully!', 'success');
+    toast('Bill updated and synced successfully!', 'success');
     closeModal();
     renderTables();
   } else {
@@ -3155,6 +3927,275 @@ async function deleteTableEntry(id) {
 
 // Window global bindings
 window.openCheckoutSessionModal = openCheckoutSessionModal;
+// ── SHIFT EXPENSE & CIGARETTE RESTOCK MODAL ─────────────────────────
+let selectedExpenseReceiptBase64 = null;
+let currentExpenseSelectedCat = 'cigarette_restock';
+
+window.openAddShiftExpenseModal = openAddShiftExpenseModal;
+window.selectExpensePresetCategory = selectExpensePresetCategory;
+window.calcCigaretteRestockTotal = calcCigaretteRestockTotal;
+window.handleExpenseReceiptUpload = handleExpenseReceiptUpload;
+window.submitShiftExpense = submitShiftExpense;
+window.deleteExpenseEntry = deleteExpenseEntry;
+
+async function openAddShiftExpenseModal() {
+  selectedExpenseReceiptBase64 = null;
+  currentExpenseSelectedCat = 'cigarette_restock';
+
+  const user = getUser();
+  let cigaretteItems = [];
+  try {
+    const canteenRes = await get('/canteen/items');
+    const items = canteenRes?.data || [];
+    cigaretteItems = items.filter(i => (
+      i.category === 'cigarettes' || 
+      i.name.toLowerCase().includes('cap') || 
+      i.name.toLowerCase().includes('gold') || 
+      i.name.toLowerCase().includes('cigar')
+    ));
+    if (cigaretteItems.length === 0) cigaretteItems = items;
+  } catch (err) {
+    console.error('Error fetching canteen items for expense restock:', err);
+  }
+
+  const defaultShift = user?.current_shift === 'night' ? 'night' : 'day';
+
+  openModal(`<i class="fa-solid fa-receipt" style="color:var(--primary);margin-right:6px;"></i> Record Shift Expense & Cigarette Restock`, `
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      
+      <!-- 1. Preset Category Buttons -->
+      <div>
+        <label style="font-size:0.8rem;font-weight:800;color:var(--text-secondary);display:block;margin-bottom:6px;">
+          Expense Category *
+        </label>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:8px;">
+          <button type="button" class="btn btn-primary btn-sm" id="expCatCigarette" onclick="selectExpensePresetCategory('cigarette_restock')" style="font-weight:700;">
+            <i class="fa-solid fa-smoking" style="margin-right:4px;"></i> Cigarettes
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" id="expCatTea" onclick="selectExpensePresetCategory('staff_tea_meal')" style="font-weight:700;">
+            <i class="fa-solid fa-mug-hot" style="margin-right:4px;"></i> Tea & Food
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" id="expCatSupplies" onclick="selectExpensePresetCategory('supplies')" style="font-weight:700;">
+            <i class="fa-solid fa-broom" style="margin-right:4px;"></i> Supplies
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" id="expCatOther" onclick="selectExpensePresetCategory('other')" style="font-weight:700;">
+            <i class="fa-solid fa-box-open" style="margin-right:4px;"></i> Other
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Cigarette Restock Smart Box -->
+      <div id="expCigaretteRestockBox" style="background:var(--bg-input);padding:12px;border-radius:var(--radius);border:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <label style="font-size:0.82rem;font-weight:800;color:var(--primary);">
+            <i class="fa-solid fa-boxes-packing" style="margin-right:4px;"></i> Cigarette Brand & Restock Quantity
+          </label>
+          <span style="font-size:0.72rem;color:var(--text-muted);">Auto updates Canteen stock</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:10px;">
+          <div>
+            <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:3px;">Select Cigarette Brand</label>
+            <select id="expCigaretteItemSelect" onchange="calcCigaretteRestockTotal()" style="width:100%;font-weight:700;">
+              ${cigaretteItems.map(c => `
+                <option value="${c.id}" data-name="${c.name}" data-buyprice="${c.buy_price_unit || 12.5}" data-sellprice="${c.sell_price || 20}">
+                  ${c.name} (${c.name_ur || ''}) · Buy: Rs.${c.buy_price_unit || 12.5}
+                </option>
+              `).join('')}
+              ${cigaretteItems.length === 0 ? '<option value="">Capstan / Gold Leaf</option>' : ''}
+            </select>
+          </div>
+          <div>
+            <label style="font-size:0.72rem;color:var(--text-muted);display:block;margin-bottom:3px;">Restock Quantity (Units/Packs)</label>
+            <input type="number" id="expRestockQty" value="20" min="1" oninput="calcCigaretteRestockTotal()" style="font-weight:800;text-align:center;">
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:2px;">
+          <input type="checkbox" id="expAutoUpdateStock" checked style="width:16px;height:16px;cursor:pointer;">
+          <label for="expAutoUpdateStock" style="font-size:0.78rem;color:var(--text-secondary);cursor:pointer;">
+            Automatically add restocked quantity into Canteen stock
+          </label>
+        </div>
+      </div>
+
+      <!-- 3. Title & Amount Paid -->
+      <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:12px;">
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Expense Title / Description *</label>
+          <input type="text" id="expTitle" value="Capistan Restock (20 units)" placeholder="e.g. Capstan 20s restock" style="font-weight:700;">
+        </div>
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Amount Paid (Rs.) *</label>
+          <input type="number" id="expAmount" value="250" min="1" step="any" placeholder="0" style="font-size:1.15rem;font-weight:900;color:var(--accent-red);">
+        </div>
+      </div>
+
+      <!-- 4. Payment Source & Shift -->
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:12px;display:grid;grid-template-columns:1.2fr 0.8fr;gap:12px;">
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Paid From</label>
+          <select id="expPaymentSource" style="font-weight:700;">
+            <option value="cash_drawer" selected>💵 Cash Drawer (Deduct from Daily Cash)</option>
+            <option value="online">📱 Online / Direct Club Funds</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Shift</label>
+          <select id="expShift">
+            <option value="day" ${defaultShift === 'day' ? 'selected' : ''}>Day Shift (Zahid)</option>
+            <option value="night" ${defaultShift === 'night' ? 'selected' : ''}>Night Shift (Hussnain)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 5. Optional Receipt / Bill Photo -->
+      <div>
+        <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">
+          <i class="fa-solid fa-camera" style="margin-right:4px;"></i> Receipt / Bill Photo (Optional)
+        </label>
+        <input type="file" id="expReceiptInput" accept="image/*" onchange="handleExpenseReceiptUpload(event)" style="font-size:0.82rem;">
+        <div id="expReceiptPreviewCont" style="display:none;margin-top:6px;">
+          <img id="expReceiptPreviewImg" src="" style="max-height:90px;border-radius:6px;border:1px solid var(--border);">
+        </div>
+      </div>
+
+      <!-- 6. Optional Notes -->
+      <div>
+        <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Notes / Shop Name (Optional)</label>
+        <input type="text" id="expNotes" placeholder="e.g. Purchased from local market shop">
+      </div>
+
+    </div>
+  `, `
+    <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+    <button class="btn btn-danger" onclick="submitShiftExpense()" style="font-weight:800;">
+      <i class="fa-solid fa-check" style="margin-right:4px;"></i> Save & Deduct from Cash
+    </button>
+  `);
+
+  calcCigaretteRestockTotal();
+}
+
+function selectExpensePresetCategory(cat) {
+  currentExpenseSelectedCat = cat;
+  document.getElementById('expCatCigarette')?.classList.toggle('btn-primary', cat === 'cigarette_restock');
+  document.getElementById('expCatCigarette')?.classList.toggle('btn-outline', cat !== 'cigarette_restock');
+  document.getElementById('expCatTea')?.classList.toggle('btn-primary', cat === 'staff_tea_meal');
+  document.getElementById('expCatTea')?.classList.toggle('btn-outline', cat !== 'staff_tea_meal');
+  document.getElementById('expCatSupplies')?.classList.toggle('btn-primary', cat === 'supplies');
+  document.getElementById('expCatSupplies')?.classList.toggle('btn-outline', cat !== 'supplies');
+  document.getElementById('expCatOther')?.classList.toggle('btn-primary', cat === 'other');
+  document.getElementById('expCatOther')?.classList.toggle('btn-outline', cat !== 'other');
+
+  const cigBox = document.getElementById('expCigaretteRestockBox');
+  const titleInput = document.getElementById('expTitle');
+  const amtInput = document.getElementById('expAmount');
+
+  if (cat === 'cigarette_restock') {
+    if (cigBox) cigBox.style.display = 'flex';
+    calcCigaretteRestockTotal();
+  } else {
+    if (cigBox) cigBox.style.display = 'none';
+    if (cat === 'staff_tea_meal') {
+      if (titleInput) titleInput.value = 'Staff Daily Tea & Meal';
+      if (amtInput) amtInput.value = '150';
+    } else if (cat === 'supplies') {
+      if (titleInput) titleInput.value = 'Club Cleaning & Maintenance Supplies';
+      if (amtInput) amtInput.value = '200';
+    } else {
+      if (titleInput) titleInput.value = '';
+      if (amtInput) amtInput.value = '';
+    }
+  }
+}
+
+function calcCigaretteRestockTotal() {
+  const sel = document.getElementById('expCigaretteItemSelect');
+  const qtyInput = document.getElementById('expRestockQty');
+  const titleInput = document.getElementById('expTitle');
+  const amtInput = document.getElementById('expAmount');
+
+  if (!sel) return;
+  const opt = sel.options[sel.selectedIndex];
+  const name = opt?.getAttribute('data-name') || 'Cigarettes';
+  const buyPrice = parseFloat(opt?.getAttribute('data-buyprice')) || 12.5;
+  const qty = parseInt(qtyInput?.value || 0);
+
+  const totalCost = qty * buyPrice;
+  if (titleInput) titleInput.value = `${name} Restock (${qty} units)`;
+  if (amtInput) amtInput.value = totalCost > 0 ? totalCost : 250;
+}
+
+async function handleExpenseReceiptUpload(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    selectedExpenseReceiptBase64 = await fileToBase64(file);
+    const img = document.getElementById('expReceiptPreviewImg');
+    const cont = document.getElementById('expReceiptPreviewCont');
+    if (img) img.src = selectedExpenseReceiptBase64;
+    if (cont) cont.style.display = 'block';
+  } catch (err) {
+    toast('Error reading receipt photo', 'error');
+  }
+}
+
+async function submitShiftExpense() {
+  const title = document.getElementById('expTitle')?.value?.trim();
+  const amount = parseFloat(document.getElementById('expAmount')?.value || 0);
+  const payment_source = document.getElementById('expPaymentSource')?.value || 'cash_drawer';
+  const shift = document.getElementById('expShift')?.value || 'day';
+  const notes = document.getElementById('expNotes')?.value?.trim() || '';
+
+  if (!title) return toast('Please enter an expense title/description', 'warning');
+  if (!amount || amount <= 0) return toast('Please enter a valid expense amount', 'warning');
+
+  let item_id = null;
+  let restock_qty = 0;
+
+  if (currentExpenseSelectedCat === 'cigarette_restock') {
+    const autoUpdate = document.getElementById('expAutoUpdateStock')?.checked;
+    if (autoUpdate) {
+      item_id = document.getElementById('expCigaretteItemSelect')?.value || null;
+      restock_qty = parseInt(document.getElementById('expRestockQty')?.value || 0);
+    }
+  }
+
+  const res = await post('/expenses', {
+    category: currentExpenseSelectedCat,
+    title,
+    amount,
+    shift,
+    payment_source,
+    item_id,
+    restock_qty,
+    receipt_image: selectedExpenseReceiptBase64,
+    notes
+  });
+
+  if (res?.success) {
+    toast(res.message || 'Expense recorded and deducted from cash drawer!', 'success');
+    closeModal();
+    if (typeof renderTables === 'function') renderTables();
+    if (typeof renderExpenses === 'function') renderExpenses();
+  } else {
+    toast(res?.message || 'Error recording expense', 'error');
+  }
+}
+
+async function deleteExpenseEntry(id) {
+  if (!confirm('Are you sure you want to delete this expense record?')) return;
+  const res = await del(`/expenses/${id}`);
+  if (res?.success) {
+    toast('Expense record deleted', 'info');
+    if (typeof renderTables === 'function') renderTables();
+    if (typeof renderExpenses === 'function') renderExpenses();
+  } else {
+    toast(res?.message || 'Error deleting expense', 'error');
+  }
+}
+
+// Window global bindings
+window.openCheckoutSessionModal = openCheckoutSessionModal;
 window.openGroupCheckoutModal = openCheckoutSessionModal;
 window.openEditSessionModal = openEditSessionModal;
 window.deleteTableEntry = deleteTableEntry;
@@ -3181,4 +4222,5 @@ window.submitMasterBill = submitMasterBill;
 window.openWasooliModal = openWasooliModal;
 window.submitWasooli = submitWasooli;
 window.handleWasooliProofSelect = handleWasooliProofSelect;
+
 

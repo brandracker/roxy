@@ -2,6 +2,7 @@
 const express = require('express');
 const db = require('../db/client');
 const { authenticate, requireAdmin } = require('../middleware/auth');
+const timeUtils = require('../utils/time');
 
 const router = express.Router();
 
@@ -20,7 +21,7 @@ router.get('/profiles', authenticate, async (req, res) => {
     sql += ' ORDER BY remaining_balance DESC, updated_at DESC';
 
     const result = await db.query(sql, params);
-    const today = new Date().toISOString().split('T')[0];
+    const today = timeUtils.getClubDateString();
 
     const profiles = (result.results || []).map(p => {
       let currentStatus = p.status;
@@ -53,7 +54,7 @@ router.get('/profiles', authenticate, async (req, res) => {
 // GET /api/credit/reminders — List overdue customers needing call/contact
 router.get('/reminders', authenticate, async (req, res) => {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = timeUtils.getClubDateString();
     const sql = `
       SELECT * FROM credit_profiles 
       WHERE remaining_balance > 0 AND due_date IS NOT NULL AND due_date <= ?
@@ -141,12 +142,13 @@ router.post('/wasooli', authenticate, async (req, res) => {
     );
 
     // 2. Insert transaction
+    const clubCreatedSqlite = timeUtils.getClubSqliteDateTime();
     await db.query(
       `INSERT INTO credit_transactions (
         credit_profile_id, staff_id, type, amount, source,
-        payment_method, payment_proof_image, notes
-      ) VALUES (?, ?, 'wasooli', ?, 'direct', ?, ?, ?)`,
-      [credit_profile_id, req.user.id, payAmt, payment_method, payment_proof_image || null, notes || 'Wasooli payment']
+        payment_method, payment_proof_image, notes, created_at
+      ) VALUES (?, ?, 'wasooli', ?, 'direct', ?, ?, ?, ?)`,
+      [credit_profile_id, req.user.id, payAmt, payment_method, payment_proof_image || null, notes || 'Wasooli payment', clubCreatedSqlite]
     );
 
     res.json({
@@ -189,10 +191,11 @@ router.post('/add-udhaar', authenticate, async (req, res) => {
       [addAmt, addAmt, due_date || null, credit_profile_id]
     );
 
+    const clubCreatedSqlite = timeUtils.getClubSqliteDateTime();
     await db.query(
-      `INSERT INTO credit_transactions (credit_profile_id, staff_id, type, amount, source, notes)
-       VALUES (?, ?, 'udhaar', ?, 'direct', ?)`,
-      [credit_profile_id, req.user.id, addAmt, notes || 'Additional credit added']
+      `INSERT INTO credit_transactions (credit_profile_id, staff_id, type, amount, source, notes, created_at)
+       VALUES (?, ?, 'udhaar', ?, 'direct', ?, ?)`,
+      [credit_profile_id, req.user.id, addAmt, notes || 'Additional credit added', clubCreatedSqlite]
     );
 
     res.json({ success: true, message: `Udhaar of Rs. ${addAmt.toLocaleString()} added.` });
@@ -209,11 +212,11 @@ router.get('/profile/:id', authenticate, async (req, res) => {
     if (!profile) return res.status(404).json({ success: false, message: 'Profile not found' });
 
     const txRes = await db.query(
-      `SELECT t.*, u.full_name as staff_name 
-       FROM credit_transactions t
-       LEFT JOIN users u ON t.staff_id = u.id
-       WHERE t.credit_profile_id = ?
-       ORDER BY t.created_at DESC`,
+      `SELECT ct.*, u.full_name as staff_name 
+       FROM credit_transactions ct
+       LEFT JOIN users u ON ct.staff_id = u.id
+       WHERE ct.credit_profile_id = ?
+       ORDER BY ct.created_at DESC`,
       [req.params.id]
     );
 
@@ -252,7 +255,8 @@ router.get('/transactions', authenticate, async (req, res) => {
       sql += ` AND date(ct.created_at) = ?`;
       params.push(date);
     } else if (!date) {
-      sql += ` AND date(ct.created_at) = date('now')`;
+      sql += ` AND date(ct.created_at) = ?`;
+      params.push(timeUtils.getClubDateString());
     }
 
     if (type && type !== 'all') {

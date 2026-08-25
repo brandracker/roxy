@@ -373,10 +373,10 @@ async function renderAdminAnalytics(dateStr) {
           <div class="stat-sub">${detailedWasooli.length} credit recoveries recorded</div>
         </div>
         <div class="stat-card green">
-          <div class="stat-icon"><i class="fa-solid fa-money-bill-wave"></i></div>
-          <div class="stat-value">${formatCurrency(todaySummary.cash_collected)}</div>
-          <div class="stat-label">Cash in Hand</div>
-          <div class="stat-sub">Physical drawer cash (Tables + Canteen + Wasooli)</div>
+          <div class="stat-icon"><i class="fa-solid fa-cash-register"></i></div>
+          <div class="stat-value">${formatCurrency(todaySummary.net_cash_drawer !== undefined ? todaySummary.net_cash_drawer : (todaySummary.cash_collected || 0))}</div>
+          <div class="stat-label">Net Physical Drawer Cash</div>
+          <div class="stat-sub">Gross Cash (${formatCurrency(todaySummary.cash_collected || 0)}) - Expenses (${formatCurrency(todaySummary.cash_expenses || 0)})</div>
         </div>
         <div class="stat-card purple">
           <div class="stat-icon"><i class="fa-solid fa-mobile-screen"></i></div>
@@ -402,6 +402,9 @@ async function renderAdminAnalytics(dateStr) {
         </button>
         <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'canteen' ? 'active' : ''}" data-tab="canteen" onclick="setReportTab('canteen')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
           <i class="fa-solid fa-mug-hot" style="margin-right:4px;"></i> Canteen Items & Profit (${canteenPerf.length})
+        </button>
+        <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'expenses' ? 'active' : ''}" data-tab="expenses" onclick="setReportTab('expenses')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
+          <i class="fa-solid fa-receipt" style="margin-right:4px;"></i> Counter Expenses & Restock (${(data.detailed_expenses || []).length})
         </button>
         <button class="btn btn-ghost btn-sm report-tab-btn ${currentReportTab === 'wasooli' ? 'active' : ''}" data-tab="wasooli" onclick="setReportTab('wasooli')" style="font-weight:700;padding:8px 16px;border-radius:8px 8px 0 0;">
           <i class="fa-solid fa-hand-holding-dollar" style="margin-right:4px;"></i> Wasooli (Recovery) Log (${detailedWasooli.length})
@@ -929,23 +932,117 @@ async function renderAdminAnalytics(dateStr) {
         <div class="card">
           <div class="card-header">
             <div class="card-title">
-              <span><i class="fa-solid fa-image" style="color:var(--neon-purple);margin-right:6px;"></i> Digital Payment Transfer Screenshots & Proofs (${onlineProofs.length})</span>
+              <span><i class="fa-solid fa-image" style="color:var(--primary);margin-right:6px;"></i> Digital Online Payment Receipts & Screenshots (${onlineProofs.length})</span>
             </div>
+            <span class="badge badge-info">${onlineProofs.length} Uploaded Proofs</span>
           </div>
           <div class="card-body">
-            ${onlineProofs.length === 0 ? '<p class="text-muted text-sm">No online transfer screenshot receipts uploaded for this date.</p>' : `
-              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;">
+            ${onlineProofs.length === 0 ? `
+              <div class="empty-state" style="padding:40px;">
+                <div class="empty-icon"><i class="fa-solid fa-image"></i></div>
+                <p>No online transfer screenshot receipts uploaded for this date.</p>
+                <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;">When staff checks out an Online bill with a screenshot, it will appear here automatically.</div>
+              </div>
+            ` : `
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px;">
                 ${onlineProofs.map(p => `
-                  <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius);padding:10px;text-align:center;cursor:pointer;transition:transform 0.2s;" onmouseenter="this.style.transform='translateY(-2px)'" onmouseleave="this.style.transform='none'" onclick="openLightbox('${p.payment_proof_image}')">
-                    <img src="${p.payment_proof_image}" style="width:100%;height:140px;object-fit:cover;border-radius:6px;margin-bottom:8px;border:1px solid var(--border);">
-                    <div style="font-weight:800;font-size:0.95rem;color:var(--neon-gold);">${formatCurrency(p.amount)}</div>
-                    <div style="font-size:0.75rem;font-weight:700;color:var(--neon-cyan);margin-top:2px;">${p.customer_name || 'Walk-in'}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${formatExactTime(p.created_at)}</div>
-                    <div style="font-size:0.72rem;color:var(--text-secondary);">${p.staff_name || 'Staff'} · ${p.detail || ''}</div>
+                  <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius);padding:12px;display:flex;flex-direction:column;gap:8px;transition:all 0.2s;" onmouseenter="this.style.borderColor='var(--primary)'" onmouseleave="this.style.borderColor='var(--border)'">
+                    <div style="position:relative;cursor:pointer;" onclick="openLightbox('${p.payment_proof_image}', 'Payment Screenshot · ${p.customer_name || 'Walk-in'} (${formatCurrency(p.amount)})')">
+                      <img src="${p.payment_proof_image}" alt="Receipt Screenshot" style="width:100%;height:150px;object-fit:cover;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);">
+                      <span class="badge badge-purple" style="position:absolute;top:6px;right:6px;font-size:0.68rem;padding:2px 6px;box-shadow:var(--shadow);">
+                        <i class="fa-solid fa-magnifying-glass-plus"></i> Zoom
+                      </span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <div style="font-weight:900;font-size:1.05rem;color:var(--primary);">${formatCurrency(p.amount)}</div>
+                      <span class="badge badge-ghost" style="font-size:0.68rem;">${p.type || 'Bill'}</span>
+                    </div>
+                    <div style="font-size:0.82rem;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                      <i class="fa-solid fa-user" style="margin-right:4px;color:var(--primary);"></i> ${p.customer_name || 'Walk-in'}
+                    </div>
+                    <div style="font-size:0.75rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;">
+                      <span><i class="fa-solid fa-clock" style="margin-right:3px;"></i> ${formatExactTime(p.created_at)}</span>
+                      <span>${p.staff_name || 'Staff'}</span>
+                    </div>
+                    <button class="btn btn-outline btn-sm btn-full" style="padding:5px 8px;font-size:0.78rem;margin-top:4px;" onclick="openLightbox('${p.payment_proof_image}', 'Payment Screenshot · ${p.customer_name || 'Walk-in'} (${formatCurrency(p.amount)})')">
+                      <i class="fa-solid fa-image" style="margin-right:4px;"></i> View Full Screenshot
+                    </button>
                   </div>
                 `).join('')}
               </div>
             `}
+          </div>
+        </div>
+      <!-- ── TAB 5: DAILY EXPENSES & RESTOCK LOG ────────────── -->
+      <div class="report-tab-content" id="rep-tab-expenses" style="${currentReportTab === 'expenses' ? '' : 'display:none;'}">
+        <div class="card mb-6">
+          <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div class="card-title">
+              <span><i class="fa-solid fa-receipt" style="color:var(--accent-red);margin-right:6px;"></i> Daily Shift Petty Cash & Cigarette Restock Log</span>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openAddShiftExpenseModal()" style="font-weight:700;">
+              <i class="fa-solid fa-plus" style="margin-right:4px;"></i> Record Shift Expense
+            </button>
+          </div>
+          <div class="card-body" style="padding:0">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date & Time</th>
+                  <th>Category</th>
+                  <th>Description / Restock</th>
+                  <th>Paid From</th>
+                  <th>Amount</th>
+                  <th>Logged By</th>
+                  <th style="text-align:center;">Proof / Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(data.detailed_expenses || []).length === 0 ? `
+                  <tr><td colspan="7"><div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-receipt"></i></div><p>No counter expenses or restocks recorded for this day.</p></div></td></tr>
+                ` : (data.detailed_expenses || []).map(exp => `
+                  <tr>
+                    <td>
+                      <span style="font-weight:700;color:var(--text-primary);font-size:0.84rem;">${formatDate(exp.created_at)}</span>
+                      <div style="font-size:0.72rem;color:var(--text-muted);">${formatExactTime(exp.created_at)}</div>
+                    </td>
+                    <td>
+                      <span class="badge ${exp.category === 'cigarette_restock' ? 'badge-purple' : 'badge-warning'}" style="text-transform:capitalize;font-size:0.72rem;">
+                        ${(exp.category || 'other').replace(/_/g, ' ')}
+                      </span>
+                    </td>
+                    <td>
+                      <strong style="color:var(--text-primary);">${exp.title}</strong>
+                      ${exp.restock_qty > 0 ? `<span class="badge badge-info" style="font-size:0.68rem;margin-left:4px;">+${exp.restock_qty} Stock Added</span>` : ''}
+                      ${exp.notes ? `<div style="font-size:0.75rem;color:var(--text-secondary);margin-top:2px;">${exp.notes}</div>` : ''}
+                    </td>
+                    <td>
+                      <span class="badge ${exp.payment_source === 'online' ? 'badge-info' : 'badge-warning'}" style="font-size:0.72rem;">
+                        ${exp.payment_source === 'online' ? '<i class="fa-solid fa-mobile-screen" style="margin-right:3px;"></i> Online Fund' : '<i class="fa-solid fa-cash-register" style="margin-right:3px;"></i> 💵 Cash Drawer'}
+                      </span>
+                    </td>
+                    <td>
+                      <strong style="color:var(--accent-red);font-size:1.05rem;">-${formatCurrency(exp.amount)}</strong>
+                    </td>
+                    <td>
+                      <div style="font-weight:700;font-size:0.82rem;">${exp.logged_by_name || 'Staff'}</div>
+                      <span class="badge ${exp.shift === 'night' ? 'badge-purple' : 'badge-info'}" style="font-size:0.65rem;">
+                        ${exp.shift === 'night' ? 'Night Shift' : 'Day Shift'}
+                      </span>
+                    </td>
+                    <td style="text-align:center;">
+                      <div class="flex gap-2 justify-center" style="align-items:center;">
+                        ${exp.receipt_image ? `
+                          <button class="btn btn-ghost btn-sm" style="color:var(--neon-cyan);padding:3px 8px;font-size:0.78rem;" onclick="openLightbox('${exp.receipt_image}', 'Receipt: ${exp.title}')" title="View Proof Photo">
+                            <i class="fa-solid fa-image"></i> Proof
+                          </button>
+                        ` : '—'}
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
