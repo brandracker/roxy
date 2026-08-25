@@ -311,7 +311,10 @@ function navigate(pageName) {
   closeMobileSidebar();
 
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-  document.querySelector(`[data-page="${pageName}"]`)?.classList.add('active');
+  document.querySelector(`.nav-item[data-page="${pageName}"]`)?.classList.add('active');
+
+  document.querySelectorAll('.mobile-nav-btn').forEach(el => el.classList.remove('active'));
+  document.querySelector(`.mobile-nav-btn[data-page="${pageName}"]`)?.classList.add('active');
 
   document.getElementById('pageTitle').textContent    = p.title;
   document.getElementById('pageSubtitle').textContent = p.subtitle;
@@ -705,16 +708,26 @@ window.submitCustomDateCalibration = function() {
 let deferredPwaPrompt = null;
 
 function checkPwaDisplayMode() {
-  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
+                       window.navigator.standalone === true ||
+                       document.referrer.includes('android-app://') ||
+                       window.location.search.includes('source=pwa');
+  
+  if (isStandalone) {
+    document.body.classList.add('pwa-mode');
+  } else {
+    document.body.classList.remove('pwa-mode');
+  }
+
   const pwaBtn = document.getElementById('pwaInstallBtn');
   if (pwaBtn) {
-    if (isStandalone) {
-      pwaBtn.style.display = 'none'; // Inside installed PWA app -> clean view without redundant button
-    } else {
-      pwaBtn.style.display = 'flex'; // Inside browser tab -> show 1-click install button
-    }
+    pwaBtn.style.display = isStandalone ? 'none' : 'flex';
   }
 }
+
+// Run immediately and on DOM readiness
+checkPwaDisplayMode();
+document.addEventListener('DOMContentLoaded', checkPwaDisplayMode);
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -746,7 +759,7 @@ window.installPwaApp = async function() {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     checkPwaDisplayMode();
-    navigator.serviceWorker.register('/sw.js?v=50.0').then(reg => {
+    navigator.serviceWorker.register('/sw.js?v=51.0').then(reg => {
       reg.update().catch(() => {});
     }).catch(err => {
       console.warn('PWA Service Worker Registration:', err);
