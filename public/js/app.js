@@ -520,6 +520,9 @@ const RoxyClock = {
 
   getClubCompactFormatted() {
     const d = this.getNow();
+    if (window.innerWidth < 480) {
+      return this.getClubTimeFormatted12h();
+    }
     const dateStr = d.toLocaleDateString('en-PK', {
       timeZone: 'Asia/Karachi',
       day: '2-digit',
@@ -759,7 +762,7 @@ window.installPwaApp = async function() {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     checkPwaDisplayMode();
-    navigator.serviceWorker.register('/sw.js?v=54.0').then(reg => {
+    navigator.serviceWorker.register('/sw.js?v=55.0').then(reg => {
       reg.update().catch(() => {});
     }).catch(err => {
       console.warn('PWA Service Worker Registration:', err);

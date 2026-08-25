@@ -134,16 +134,16 @@ async function renderTables(selectedDate = null, selectedShift = 'all', selected
         </button>
       </div>
 
-      <!-- Row 2: Streamlined POS Quick Action Buttons -->
+      <!-- Row 2: Streamlined POS Quick Action Buttons (Equal 3-Column Grid) -->
       <div class="pos-actions-row">
         <button class="btn btn-success btn-sm pos-action-btn" onclick="openWasooliModal()" title="Record Customer Wasooli">
-          <i class="fa-solid fa-hand-holding-dollar"></i> <span>Receive Wasooli</span>
+          <i class="fa-solid fa-hand-holding-dollar"></i> <span>Wasooli</span>
         </button>
         <button class="btn btn-primary btn-sm pos-action-btn" onclick="openAddShiftExpenseModal()" title="Record Shift Expense / Restock">
-          <i class="fa-solid fa-receipt"></i> <span>Shift Expense</span>
+          <i class="fa-solid fa-receipt"></i> <span>Expense</span>
         </button>
         <button class="btn btn-outline btn-sm pos-action-btn" onclick="openMasterBillModal(1)" title="Generate Multi-Table Checkout Bill">
-          <i class="fa-solid fa-file-invoice"></i> <span>Instant Bill</span>
+          <i class="fa-solid fa-file-invoice"></i> <span>Quick Bill</span>
         </button>
       </div>
     </div>

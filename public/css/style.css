@@ -1897,57 +1897,123 @@ body.pwa-mode .pwa-install-btn {
 
 @media (max-width: 480px) {
   html { font-size: 15px; }
-  .content-body { padding: 12px 10px 30px; }
+  .content-body { padding: 8px 8px 30px; }
   
-  .page-title { font-size: 1.05rem; }
-  .card-body { padding: 14px 12px; }
-  .card-header { padding: 12px 14px; }
+  .top-header {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .header-main-bar {
+    gap: 4px;
+  }
+  .header-left {
+    gap: 6px;
+  }
+  .sidebar-toggle-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 0.95rem;
+  }
+  .page-title {
+    font-size: 0.98rem;
+  }
+  .club-clock-widget {
+    font-size: 0.72rem;
+    padding: 3px 6px;
+    gap: 4px;
+    max-width: 155px;
+  }
+  .club-clock-widget #clubClockDisplay {
+    max-width: 85px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .club-clock-shift {
+    font-size: 0.6rem;
+    padding: 1px 4px;
+  }
+  .theme-toggle-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+  }
   
-  .stat-card { padding: 14px; }
-  .stat-value { font-size: 1.45rem; }
+  .pos-toolbar-container {
+    gap: 5px;
+  }
+  .pos-filters-row {
+    gap: 4px;
+    padding-bottom: 2px;
+  }
+  .pos-filter-chip {
+    padding: 3px 6px;
+    height: 30px;
+    font-size: 0.74rem;
+    gap: 4px;
+  }
+  .pos-filter-chip select,
+  .pos-filter-chip input {
+    font-size: 0.74rem !important;
+  }
+  .pos-refresh-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 0.8rem;
+  }
+  .pos-actions-row {
+    gap: 4px;
+  }
+  .pos-action-btn {
+    height: 32px;
+    font-size: 0.75rem;
+    padding: 0 4px;
+    gap: 3px;
+  }
+  .pos-action-btn i {
+    font-size: 0.8rem;
+  }
+
+  .card-body { padding: 12px 10px; }
+  .card-header { padding: 10px 12px; }
+  
+  .stat-card { padding: 12px; }
+  .stat-value { font-size: 1.35rem; }
   
   .canteen-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 8px;
   }
   .canteen-card {
-    padding: 12px 10px;
+    padding: 10px 8px;
   }
-  .canteen-icon { font-size: 1.5rem; }
-  .canteen-name { font-size: 0.88rem; }
-  .canteen-price { font-size: 1.05rem; }
+  .canteen-icon { font-size: 1.4rem; }
+  .canteen-name { font-size: 0.85rem; }
+  .canteen-price { font-size: 1rem; }
 
   .toast {
     min-width: 0;
-    width: calc(100vw - 24px);
+    width: calc(100vw - 20px);
     max-width: none;
   }
   .toast-container {
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
   }
   .floating-action-btn {
-    bottom: 16px;
-    right: 16px;
-    width: 48px;
-    height: 48px;
-  }
-
-  .club-clock-widget {
-    font-size: 0.72rem;
-    padding: 4px 8px;
-    gap: 5px;
-  }
-  .club-clock-widget #clubClockDisplay {
-    max-width: 155px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    bottom: 74px !important;
+    right: 14px;
+    width: 46px;
+    height: 46px;
   }
   .pwa-install-btn {
-    margin: 4px 8px 8px;
-    padding: 8px 10px;
+    margin: 4px 6px 6px;
+    padding: 6px 8px;
   }
 }
 

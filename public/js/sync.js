@@ -114,19 +114,21 @@
       badge.id = 'roxy-sync-status-badge';
       badge.style.cssText = `
         position: fixed;
-        top: 14px;
-        right: 80px;
-        z-index: 999;
-        display: flex;
+        bottom: 72px;
+        right: 16px;
+        z-index: 85;
+        display: none;
         align-items: center;
-        gap: 8px;
-        font-size: 0.78rem;
+        gap: 6px;
+        font-size: 0.75rem;
         font-weight: 700;
         padding: 5px 12px;
         border-radius: 20px;
         transition: all 0.3s ease;
-        backdrop-filter: blur(8px);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
         cursor: pointer;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.3);
       `;
       document.body.appendChild(badge);
       badge.onclick = () => {
@@ -141,21 +143,21 @@
 
     if (isOnline) {
       if (pendingCount > 0) {
-        badge.style.background = 'rgba(255, 140, 0, 0.2)';
+        badge.style.display = 'flex';
+        badge.style.background = 'rgba(255, 140, 0, 0.25)';
         badge.style.border = '1px solid var(--neon-gold, #ffaa00)';
         badge.style.color = 'var(--neon-gold, #ffaa00)';
-        badge.innerHTML = `<i class="fa-solid fa-cloud-arrow-up fa-spin"></i> Syncing ${pendingCount} offline item(s)...`;
+        badge.innerHTML = `<i class="fa-solid fa-cloud-arrow-up fa-spin"></i> Syncing ${pendingCount}...`;
       } else {
-        badge.style.background = 'rgba(0, 230, 118, 0.15)';
-        badge.style.border = '1px solid rgba(0, 230, 118, 0.4)';
-        badge.style.color = 'var(--neon-green, #00e676)';
-        badge.innerHTML = `<i class="fa-solid fa-cloud-check"></i> Cloud Live`;
+        // Normal online: hide floating badge so header stays clean and uncluttered!
+        badge.style.display = 'none';
       }
     } else {
-      badge.style.background = 'rgba(255, 59, 92, 0.2)';
+      badge.style.display = 'flex';
+      badge.style.background = 'rgba(255, 59, 92, 0.3)';
       badge.style.border = '1px solid var(--neon-red, #ff3b5c)';
       badge.style.color = '#ff6b85';
-      badge.innerHTML = `<i class="fa-solid fa-wifi-slash"></i> Offline Mode (${pendingCount} queued)`;
+      badge.innerHTML = `<i class="fa-solid fa-wifi-slash"></i> Offline (${pendingCount} queued)`;
     }
   }
 
