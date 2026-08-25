@@ -222,7 +222,8 @@ img { max-width: 100%; height: auto; display: block; }
 
 /* ── Sidebar & Mobile Drawer ────────────────────────── */
 .sidebar {
-  width: var(--sidebar-width);
+  width: 290px;
+  max-width: 85vw;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border);
   display: flex;
@@ -231,8 +232,14 @@ img { max-width: 100%; height: auto; display: block; }
   top: 0;
   left: 0;
   height: 100vh;
-  z-index: 100;
-  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease;
+  z-index: 1000;
+  transform: translateX(-100%);
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.28s ease, background-color 0.2s ease;
+  box-shadow: none;
+}
+.sidebar.open {
+  transform: translateX(0);
+  box-shadow: 10px 0 50px rgba(0, 0, 0, 0.5);
 }
 .sidebar-header {
   padding: 18px 16px 14px;
@@ -265,9 +272,9 @@ img { max-width: 100%; height: auto; display: block; }
   letter-spacing: 1px;
 }
 
-/* Close button on mobile sidebar */
+/* Close button on mobile & drawer sidebar */
 .sidebar-close-btn {
-  display: none;
+  display: flex;
   background: var(--bg-input);
   border: 1px solid var(--border);
   color: var(--text-secondary);
@@ -413,15 +420,15 @@ img { max-width: 100%; height: auto; display: block; }
   font-weight: 600;
 }
 
-/* Sidebar Backdrop for Mobile Drawer */
+/* Sidebar Backdrop for Mobile & Desktop Drawer */
 .sidebar-backdrop {
-  display: none;
+  display: block;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  z-index: 95;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 990;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s ease;
@@ -433,13 +440,13 @@ img { max-width: 100%; height: auto; display: block; }
 
 /* ── Main Content Area ──────────────────────────────── */
 .main-content {
-  margin-left: var(--sidebar-width);
+  margin-left: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   background: var(--bg-primary);
-  width: calc(100% - var(--sidebar-width));
+  width: 100%;
   min-width: 0;
 }
 
@@ -468,7 +475,7 @@ img { max-width: 100%; height: auto; display: block; }
   min-width: 0;
 }
 .sidebar-toggle-btn {
-  display: none;
+  display: flex;
   width: 38px;
   height: 38px;
   background: var(--bg-input);
@@ -485,6 +492,7 @@ img { max-width: 100%; height: auto; display: block; }
 .sidebar-toggle-btn:hover {
   background: var(--bg-card-hover);
   border-color: var(--neon-cyan);
+  box-shadow: 0 0 10px rgba(2, 132, 199, 0.3);
 }
 .page-title {
   font-size: 1.25rem;

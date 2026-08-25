@@ -759,7 +759,7 @@ window.installPwaApp = async function() {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     checkPwaDisplayMode();
-    navigator.serviceWorker.register('/sw.js?v=51.0').then(reg => {
+    navigator.serviceWorker.register('/sw.js?v=52.0').then(reg => {
       reg.update().catch(() => {});
     }).catch(err => {
       console.warn('PWA Service Worker Registration:', err);
